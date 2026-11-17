@@ -38,13 +38,24 @@ Nhãn `type:bug` / `type:enhancement` **không phải do maintainer gắn**: tem
 
 ⇒ Phân loại bug/enhancement gần như không có giá trị thực tế. Giữ làm finding. **Bài toán chính đổi sang `area:*`**, phụ là **phát hiện issue gửi nhầm form**.
 
+## Phát hiện #2 (đã đo, 3.000 issue đóng, tạo 2022-03-10 → 2026-11-14, bỏ 9.374 PR)
+Streamlit **đã có AI triage**: `.github/workflows/ai-issue-triage.yml` chạy khi maintainer gắn nhãn `ai-review`. Một LLM (Cursor CLI) đề xuất nhãn `type:*`, `feature:*`, `area:*`, rồi `github-actions[bot]` tự gắn luôn.
+- 213 issue từng có nhãn `ai-review`.
+- Nhãn cuối do bot gắn: area 175/577 (30%), feature 268/2.292, type 82/3.012. Người chỉ gỡ 2 (area), 3 (feature), 8 (type) nhãn bot đã gắn.
+- ⇒ Ground truth phải **chỉ dùng nhãn người gắn**, nếu không là học lại output của một LLM khác.
+- Area do người gắn chỉ còn 359 issue; chia theo thời gian thì test có lớp chỉ 2–3 mẫu → không đủ.
+
+## Quyết định 2026-11-17 (chủ project chốt)
+Bài toán chính = **component group**: gộp 110 nhãn `feature:*` (chỉ nhãn người gắn) thành 7 nhóm, định nghĩa theo **tên nhãn** trước khi chạy model (`src/taxonomy.py`): data_display, charts_media, input_widgets, layout_navigation, text_status_theming, runtime_state, platform_integration. Issue thuộc ≥2 nhóm = `multi` → loại khỏi đánh giá nhưng có đếm.
+Đo sơ bộ (chia 80/20 theo thời gian trên các issue có nhãn feature): 1.620 issue, dev 1.296 / test 324; test mỗi nhóm 20–70 mẫu, `multi` 36. (Số chính thức do `src/build_dataset.py` sinh ra ở task 02.)
+
 ## Kế hoạch task (bài toán mới)
 | # | Task | Ai làm | Trạng thái |
 |---|---|---|---|
-| 01 | `tasks/01-fetch-more.md` — lấy ~3.000 issue đóng, resume được, metadata, test offline | Codex code, Claude chạy thật | ⏳ chưa giao |
-| — | **Điểm dừng**: báo chủ project số issue theo từng area → chốt K area | Claude + chủ project | |
-| 02 | `tasks/02-area-dataset-baseline.md` — dataset area (top-K + other), chia theo thời gian, baseline TF-IDF, baseline misfiled | Codex | ⏳ |
-| 03 | `tasks/03-llm-classifier.md` — client Groq: JSON schema, retry, cache, needs_human | Codex | ⏳ |
+| 01 | `tasks/01-fetch-more.md` — lấy ~3.000 issue đóng, resume được, metadata, test offline | Codex code, Claude chạy thật | ✅ commit bfaea6e |
+| — | Điểm dừng: chốt bài toán → component group (xem Quyết định) | chủ project | ✅ |
+| 02 | `tasks/02-component-dataset-baseline.md` — dataset component, nguồn gốc nhãn, baseline TF-IDF, baseline misfiled, đổi classifier sang component | Codex | 🔄 đang giao |
+| 03 | `tasks/03-llm-classifier.md` — client Groq: JSON schema, retry, cache, needs_human | Codex | ✅ commit 9a2062a (chưa chạy API thật) |
 | 04 | `tasks/04-llm-eval.md` — chỉnh prompt trên dev, khoá test chạy 1 lần, so F1/chi phí/độ trễ | Codex code, Claude chạy thật | ⏳ |
 | 05 | `tasks/05-shadow-mode.md` — predictor API + n8n workflow + Postgres, docker-compose, chỉ đọc GitHub | Codex | ⏳ |
 | 06 | `tasks/06-readme-demo.md` — README (sơ đồ, kết quả thật, phân tích lỗi, hạn chế), script demo | Codex + Claude | ⏳ |
@@ -52,4 +63,5 @@ Nhãn `type:bug` / `type:enhancement` **không phải do maintainer gắn**: tem
 Spec task sau có thể được chỉnh khi có kết quả task trước (vd. K area, chọn model Groq).
 
 ## Trạng thái (cập nhật cuối mỗi phần)
-- 2026-11-17: Xong ngày 1 cũ: fetch 1.000 issue (`src/fetch_issues.py`, bỏ 6.370 PR), EDA (`reports/eda.md`), baseline type (`src/baseline.py`). Phát hiện leakage → đổi bài toán. Đã viết spec tasks/01–06. **Tiếp theo: giao task 01 cho Codex.**
+- 2026-11-17: Xong ngày 1 cũ: fetch 1.000 issue (`src/fetch_issues.py`, bỏ 6.370 PR), EDA (`reports/eda.md`), baseline type (`src/baseline.py`). Phát hiện leakage → đổi bài toán. Đã viết spec tasks/01–06.
+- 2026-11-17 (tối): Task 01 xong (3.000 issue). Phát hiện #2 (AI triage của Streamlit gắn nhãn). Chốt bài toán component group, viết `src/taxonomy.py`. Task 03 xong (offline). **Đang: task 02.** Chưa có `.env` (cần GROQ_API_KEY trước task 04). Chưa có Docker (task 05).
