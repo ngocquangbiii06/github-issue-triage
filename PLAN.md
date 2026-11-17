@@ -65,3 +65,5 @@ Spec task sau có thể được chỉnh khi có kết quả task trước (vd. 
 ## Trạng thái (cập nhật cuối mỗi phần)
 - 2026-11-17: Xong ngày 1 cũ: fetch 1.000 issue (`src/fetch_issues.py`, bỏ 6.370 PR), EDA (`reports/eda.md`), baseline type (`src/baseline.py`). Phát hiện leakage → đổi bài toán. Đã viết spec tasks/01–06.
 - 2026-11-17 (tối): Task 01 xong (3.000 issue). Phát hiện #2 (AI triage của Streamlit gắn nhãn). Chốt bài toán component group, viết `src/taxonomy.py`. Task 03 xong (offline). **Đang: task 02.** Chưa có `.env` (cần GROQ_API_KEY trước task 04). Chưa có Docker (task 05).
+  - Lưu ý kỹ thuật: chạy `codex exec` nền phải thêm `< /dev/null`, nếu không Codex treo ở "Reading additional input from stdin". Script print tiếng Việt cần `PYTHONUTF8=1` hoặc `sys.stdout.reconfigure(encoding="utf-8")`.
+  - Nếu Claude hết lượt giữa task 02: chạy `uv run pytest tests -q -p no:cacheprovider`, rồi 4 lệnh "Người review chạy thật" trong spec, kiểm tra số trong `reports/` khớp với dữ liệu, sau đó commit.
