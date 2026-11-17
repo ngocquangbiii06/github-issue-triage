@@ -1,0 +1,23 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# raw data (kéo lại được bằng script, không commit)
+data/raw/
+
+# n8n / docker volumes
+n8n_data/
+pg_data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

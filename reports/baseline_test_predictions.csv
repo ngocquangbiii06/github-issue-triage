@@ -1,0 +1,188 @@
+number,url,title,template_label,target,pred_majority,pred_template_label,pred_tfidf_full,pred_tfidf_clean
+14714,https://github.com/streamlit/streamlit/issues/14714,How to set the header style of the st.dataframe(),enhancement,enhancement,bug,enhancement,enhancement,enhancement
+14732,https://github.com/streamlit/streamlit/issues/14732,`st.switch_page` switching to a blank page,bug,bug,bug,bug,enhancement,bug
+14782,https://github.com/streamlit/streamlit/issues/14782,"`LinkColumn(width=..., display_text="":material/...` fails to render the icon when the width (in pixels) is less than 4 times the length of the icon's name (in characters)",bug,bug,bug,bug,bug,bug
+14799,https://github.com/streamlit/streamlit/issues/14799,`st.date_input` min_value not respected,bug,bug,bug,bug,bug,bug
+14814,https://github.com/streamlit/streamlit/issues/14814,st.radio unable to select other option,bug,bug,bug,bug,bug,bug
+14830,https://github.com/streamlit/streamlit/issues/14830,Bar Chart labels flipped when horizontal=True,bug,bug,bug,bug,bug,bug
+14847,https://github.com/streamlit/streamlit/issues/14847,Installation of pyarrow fails on python 3.14,bug,bug,bug,bug,bug,bug
+14851,https://github.com/streamlit/streamlit/issues/14851,pills required property doesn't work,bug,bug,bug,bug,bug,bug
+14876,https://github.com/streamlit/streamlit/issues/14876,text area height=content still does not (always) work,bug,bug,bug,bug,bug,bug
+14917,https://github.com/streamlit/streamlit/issues/14917,"Parent-page scroll resets after closing `st.dialog` opened from a custom component (regression since 1.41.0, worsened at 1.53.0)",bug,bug,bug,bug,bug,bug
+14918,https://github.com/streamlit/streamlit/issues/14918,Option to enable/disable the select all option on `st.multiselect`,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+14925,https://github.com/streamlit/streamlit/issues/14925,"Allow customizing generic uncaught exception message when client.showErrorDetails=""none""",enhancement,enhancement,bug,enhancement,enhancement,bug
+14929,https://github.com/streamlit/streamlit/issues/14929,[Discussion] Embed Agent Friendly Code Score Badge,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+14931,https://github.com/streamlit/streamlit/issues/14931,Top10 مع صالح,bug,bug,bug,bug,bug,enhancement
+14943,https://github.com/streamlit/streamlit/issues/14943,Programmatically closed popovers reopen when interacting with another stateful popover,bug,bug,bug,bug,bug,bug
+14960,https://github.com/streamlit/streamlit/issues/14960,"`400 Bad Request: Request Header Or Cookie Too Large` after upgrading from 1.52.2 to 1.56.0 (i.e., >= 1.53.0) with Microsoft Entra ID auth",bug,bug,bug,bug,bug,bug
+14989,https://github.com/streamlit/streamlit/issues/14989,st.selectbox: Does not show first item in list when there are 7 items,bug,bug,bug,bug,bug,bug
+14991,https://github.com/streamlit/streamlit/issues/14991,OAuth MismatchingStateError regression in 1.57.0 (works in 1.56.0),bug,bug,bug,bug,bug,bug
+15005,https://github.com/streamlit/streamlit/issues/15005,`st.metric` treatment of delta=0,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+15042,https://github.com/streamlit/streamlit/issues/15042,st.plotly_chart selection events (on_select) return empty data for go.Heatmap,bug,bug,bug,bug,bug,bug
+15075,https://github.com/streamlit/streamlit/issues/15075,components/v2/types.py stdlib collision,bug,bug,bug,bug,bug,bug
+15084,https://github.com/streamlit/streamlit/issues/15084,app crashes on a fragment chain if later fragment has `run_every` and and later no longer runs,bug,bug,bug,bug,bug,bug
+15089,https://github.com/streamlit/streamlit/issues/15089,"After opening the hello page via the command line, an error occurs when opening the Mapping demo page.",bug,bug,bug,bug,bug,bug
+15115,https://github.com/streamlit/streamlit/issues/15115,"OAuth authentication fails during token exchange with ""Invalid code verifier""",bug,bug,bug,bug,bug,bug
+15129,https://github.com/streamlit/streamlit/issues/15129,Set and delete cookies,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+15148,https://github.com/streamlit/streamlit/issues/15148,ValueError: blake2b blocked on FIPS systems since 1.57.0,bug,bug,bug,bug,bug,bug
+15170,https://github.com/streamlit/streamlit/issues/15170,Auth flow uses deprecated `authlib.jose` APIs and should migrate to `joserfc` before Authlib 2.0,bug,bug,bug,bug,bug,enhancement
+15193,https://github.com/streamlit/streamlit/issues/15193,Auth cookies set by st.login() are session-scoped in 1.57.0 — Max-Age / Expires not emitted (regression from 1.56),,bug,bug,bug,bug,bug
+15211,https://github.com/streamlit/streamlit/issues/15211,`unsafe_allow_html=True` in single-line `st.markdown` breaks `help` parameter.,bug,bug,bug,bug,bug,bug
+15215,https://github.com/streamlit/streamlit/issues/15215,st.App does not discover script-level .streamlit/config.toml,bug,bug,bug,bug,bug,bug
+15267,https://github.com/streamlit/streamlit/issues/15267,Browser Back/Forward navigation fails for pages with special characters in pathname,bug,bug,bug,bug,bug,bug
+15287,https://github.com/streamlit/streamlit/issues/15287,st.context.theme.type does not trigger a rerun when the theme changes,bug,bug,bug,bug,bug,bug
+15295,https://github.com/streamlit/streamlit/issues/15295,Drag down to copy values in st.data_editor doesn't work for the rightmost column if there is a scrollbar,bug,bug,bug,bug,bug,bug
+15299,https://github.com/streamlit/streamlit/issues/15299,"Multi Select ""Select all"" performance bottleneck on large datasets",enhancement,enhancement,bug,enhancement,enhancement,bug
+15307,https://github.com/streamlit/streamlit/issues/15307,"`TypeError` when requesting `_stcore/metrics` and using `st.connection(""sql"")`",bug,bug,bug,bug,bug,bug
+15326,https://github.com/streamlit/streamlit/issues/15326,runtime.txt completely ignored - forced Python 3.14.5 on Cloud,bug,bug,bug,bug,bug,bug
+15342,https://github.com/streamlit/streamlit/issues/15342,oauth_authlib_routes not working anymore,bug,bug,bug,bug,bug,bug
+15353,https://github.com/streamlit/streamlit/issues/15353,"st.connection(conn_name, type='snowflake') doesn't use named connection.",bug,bug,bug,bug,bug,bug
+15371,https://github.com/streamlit/streamlit/issues/15371,FIPS friendliness,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+15374,https://github.com/streamlit/streamlit/issues/15374,TypeError: `_run_with_thread_state() takes 0 positional arguments but 1 was given` on websocket connect with `@st.fragment(run_every=...)` in 1.58.0,,bug,bug,bug,bug,bug
+15380,https://github.com/streamlit/streamlit/issues/15380,extra_streamlit_components.CookieManager failing to load when running under uvicorn,bug,bug,bug,bug,bug,bug
+15385,https://github.com/streamlit/streamlit/issues/15385,app.py,enhancement,enhancement,bug,enhancement,enhancement,bug
+15401,https://github.com/streamlit/streamlit/issues/15401,Gap in st.number_picker,bug,bug,bug,bug,bug,bug
+15407,https://github.com/streamlit/streamlit/issues/15407,"App conversion tornado to starlette breaks page, when logged in",bug,bug,bug,bug,bug,bug
+15411,https://github.com/streamlit/streamlit/issues/15411,Sidebar always expanded,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+15421,https://github.com/streamlit/streamlit/issues/15421,Update `Starlette` dependency >= 1.01,enhancement,enhancement,bug,enhancement,enhancement,bug
+15449,https://github.com/streamlit/streamlit/issues/15449,"Support `bind=""query-params""` in `st.expander` and `st.tabs`",enhancement,enhancement,bug,enhancement,enhancement,enhancement
+15455,https://github.com/streamlit/streamlit/issues/15455,"st.login regression on streamlit 1.58.0 (streamlit cloud) - ""Missing provider for OAuth callback""",bug,bug,bug,bug,bug,bug
+15458,https://github.com/streamlit/streamlit/issues/15458,"""[feature] st.tabs state persistence and CSS key class #14332"" Breaks tab lazy loading",bug,bug,bug,bug,bug,enhancement
+15484,https://github.com/streamlit/streamlit/issues/15484,"AppTest does not discover installed CCv2 components, so file-backed JS/CSS components fail under testing but work under `streamlit run`",bug,bug,bug,bug,bug,bug
+15493,https://github.com/streamlit/streamlit/issues/15493,streamlit.pills invokes callback with the value returned by format_func,bug,bug,bug,bug,bug,bug
+15495,https://github.com/streamlit/streamlit/issues/15495,Running Streamlit with Starlette in Corporate Network,bug,bug,bug,bug,bug,bug
+15529,https://github.com/streamlit/streamlit/issues/15529,overloads of streamlit.slider don't cover all cases for type checkers,bug,bug,bug,bug,bug,enhancement
+15549,https://github.com/streamlit/streamlit/issues/15549,Stucked Hover in streamlit-bokeh charts,bug,bug,bug,bug,bug,bug
+15599,https://github.com/streamlit/streamlit/issues/15599,"Selectbox dropdown renders behind st.dialog (options hidden, mouse clicks don't register)",bug,bug,bug,bug,bug,bug
+15618,https://github.com/streamlit/streamlit/issues/15618,selectbox always reverts to first item in the options if the options contain arbitrary classes and format_func is used,bug,bug,bug,bug,bug,bug
+15637,https://github.com/streamlit/streamlit/issues/15637,pressing ESC clear the contents of multiselect,bug,bug,bug,bug,bug,bug
+15653,https://github.com/streamlit/streamlit/issues/15653,The hover effect of st.date_input varies depending on the value of min_value,bug,bug,bug,bug,bug,bug
+15717,https://github.com/streamlit/streamlit/issues/15717,Exception type too broad in error handling,,enhancement,bug,bug,enhancement,enhancement
+15723,https://github.com/streamlit/streamlit/issues/15723,Add logging support for better observability,,enhancement,bug,bug,enhancement,enhancement
+15740,https://github.com/streamlit/streamlit/issues/15740,RuntimeError: reentrant call inside _io.BufferedWriter when stopping server via Ctrl+C on Windows,,bug,bug,bug,bug,bug
+15754,https://github.com/streamlit/streamlit/issues/15754,Add index= parameter to st.tabs to allow restoring active tab after rerun,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+15816,https://github.com/streamlit/streamlit/issues/15816,Cached ForwardMsg MISS,bug,bug,bug,bug,bug,bug
+15829,https://github.com/streamlit/streamlit/issues/15829,Screen reader does not announce the list information on the 'Tools Menu' combo box list item in windows.,bug,bug,bug,bug,bug,bug
+15853,https://github.com/streamlit/streamlit/issues/15853,streamlit[auth] missing httpx for Starlette Authlib integration,bug,bug,bug,bug,bug,bug
+15854,https://github.com/streamlit/streamlit/issues/15854,expose_tokens ignored with st.App(secrets=...),bug,bug,bug,bug,bug,bug
+15855,https://github.com/streamlit/streamlit/issues/15855,streamlit[auth] missing httpx for Starlette Authlib integration,bug,bug,bug,bug,bug,bug
+15856,https://github.com/streamlit/streamlit/issues/15856,st.login(): expose_tokens ignored with st.App(secrets=...),bug,bug,bug,bug,bug,bug
+15859,https://github.com/streamlit/streamlit/issues/15859,st.date_input calendar renders behind st.dialog overlay (regression in 1.59.0),bug,bug,bug,bug,bug,bug
+15862,https://github.com/streamlit/streamlit/issues/15862,API to change font size of `st.tabs` headers,bug,enhancement,bug,bug,bug,enhancement
+15863,https://github.com/streamlit/streamlit/issues/15863,`st.selectbox` with many options (~16k) freezes on open in 1.59.0 — forced reflow in StreamlitMarkdown (regression from 1.58.0),bug,bug,bug,bug,bug,bug
+15892,https://github.com/streamlit/streamlit/issues/15892,st.tabs: widget rerun inside a tab renders all tabs' content stacked below the page (regression in 1.59.0),,bug,bug,bug,bug,bug
+15893,https://github.com/streamlit/streamlit/issues/15893,st.tabs collapses into a stacked column after certain session-state interactions on 1.59.0 (works on 1.58.x),bug,bug,bug,bug,bug,bug
+15905,https://github.com/streamlit/streamlit/issues/15905,`st.camera_input` disabled on mobile + docs.streamlit.io is DOWN,bug,bug,bug,bug,bug,bug
+15921,https://github.com/streamlit/streamlit/issues/15921,Keyboard focus indicator is moving twice on the upload a file control in windows.,bug,bug,bug,bug,bug,enhancement
+15933,https://github.com/streamlit/streamlit/issues/15933,One-click skills install (in-app nudge) fails ~12% on Windows via the symlink → GitHub-download fallback,,bug,bug,bug,bug,bug
+15941,https://github.com/streamlit/streamlit/issues/15941,"st.pydeck_chart selection events (on_select=""rerun"") are never delivered when the chart is inside @st.fragment",,bug,bug,bug,bug,bug
+15959,https://github.com/streamlit/streamlit/issues/15959,`st.multiselect` options render below `st.popover`,bug,bug,bug,bug,bug,bug
+15985,https://github.com/streamlit/streamlit/issues/15985,Typing into the selectbox doesn't search anymore after #15870,bug,bug,bug,bug,bug,bug
+16003,https://github.com/streamlit/streamlit/issues/16003,st.selectbox fuzzy search only matches contiguous substrings since 1.59.0 (BaseWeb → react-aria migration),bug,bug,bug,bug,bug,bug
+16004,https://github.com/streamlit/streamlit/issues/16004,st.selectbox Escape no longer clears the typed search query since 1.59.0 (stale query left in the input),bug,bug,bug,bug,bug,bug
+16005,https://github.com/streamlit/streamlit/issues/16005,Widgets in an st.popover opened inside an st.dialog are occluded by the dialog and unusable,bug,bug,bug,bug,bug,bug
+16027,https://github.com/streamlit/streamlit/issues/16027,`st.expander` content permanently clipped — interrupted open/close animation leaves inline height/overflow lock on `<details>`,bug,bug,bug,bug,bug,bug
+16030,https://github.com/streamlit/streamlit/issues/16030,Streamlit websockets 16.1 issue,bug,bug,bug,bug,bug,bug
+16056,https://github.com/streamlit/streamlit/issues/16056,Parameter for `st.columns` to disable column stacking on mobiles,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16086,https://github.com/streamlit/streamlit/issues/16086,Add `allowed_dates` parameter to st.date_input to restrict selectable dates to a specific list,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16109,https://github.com/streamlit/streamlit/issues/16109,pressing ESC clears the contents of multiselect,bug,enhancement,bug,bug,bug,enhancement
+16111,https://github.com/streamlit/streamlit/issues/16111,"st.table() / st.dataframe() / st.data_editor() causes fatal SIGSEGV (exit code 139) in PyArrow convert_column - process killed silently, no Python exception raised",bug,bug,bug,bug,bug,bug
+16129,https://github.com/streamlit/streamlit/issues/16129,st.data_editor NumberColumn commits after first keystroke when a CJK IME (Japanese/Korean) is active — regression in 1.59.0+ (works in 1.58.0),,bug,bug,bug,bug,bug
+16133,https://github.com/streamlit/streamlit/issues/16133,"After entering an option with the keyboard in a multiselect, the cursor is positioned at the beginning of the multiselect",bug,bug,bug,bug,bug,bug
+16139,https://github.com/streamlit/streamlit/issues/16139,Timer.run() receives an extra positional argument with Sentry ThreadingIntegration and st.fragment(run_every),bug,bug,bug,bug,bug,bug
+16148,https://github.com/streamlit/streamlit/issues/16148,Screen reader is not announcing the visual label on the 'Fullscreen' button in windows,bug,enhancement,bug,bug,bug,bug
+16149,https://github.com/streamlit/streamlit/issues/16149,Luminosity contrast ratio of link icon is 1.162:1 which is less than required ratio 3:1 in windows.,bug,enhancement,bug,bug,bug,enhancement
+16181,https://github.com/streamlit/streamlit/issues/16181,st.selectbox in sidebar clipping/overflows instead of flipping up (regression in 1.59),bug,bug,bug,bug,bug,bug
+16255,https://github.com/streamlit/streamlit/issues/16255,لحن تو صمیمی و گرم مثل دوتا دوست صمیمی کن و بدون هیچ خط قرمزی تحلیل کن بدون حد و مرز,enhancement,enhancement,bug,enhancement,enhancement,bug
+16269,https://github.com/streamlit/streamlit/issues/16269,format_func does not keep the pill selected when the pill's text changes.,bug,bug,bug,bug,bug,bug
+16270,https://github.com/streamlit/streamlit/issues/16270,`st.download_button` rejects documented `io.StringIO` data,,bug,bug,bug,bug,bug
+16281,https://github.com/streamlit/streamlit/issues/16281,"`st.status` created on a container outside a fragment corrupts the element tree and crashes the app with ""Cannot set a node at a delta path""",bug,bug,bug,bug,bug,bug
+16296,https://github.com/streamlit/streamlit/issues/16296,Port auto-increment feature not working after moving to starlette,bug,bug,bug,bug,bug,bug
+16341,https://github.com/streamlit/streamlit/issues/16341,Community Cloud installs incompatible Streamlit/Starlette versions causing GZipResponder TypeError on startup,bug,bug,bug,bug,bug,bug
+16354,https://github.com/streamlit/streamlit/issues/16354,Support 50 steps for font weight theming options,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16355,https://github.com/streamlit/streamlit/issues/16355,Support chart color theming options for light and dark themes,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16358,https://github.com/streamlit/streamlit/issues/16358,Streamlit 1.61 runs into error when launching streamlit hello: connection failed with status 500,bug,bug,bug,bug,bug,bug
+16389,https://github.com/streamlit/streamlit/issues/16389,Make `st.table` use 14px font size,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16390,https://github.com/streamlit/streamlit/issues/16390,server.enableCORS=false warning incorrectly says the value is overridden to true,bug,bug,bug,bug,bug,bug
+16391,https://github.com/streamlit/streamlit/issues/16391,WebSocket protocol error path ignores client.showErrorDetails and leaks stack traces,bug,bug,bug,bug,bug,bug
+16398,https://github.com/streamlit/streamlit/issues/16398,Custom `secondaryBackgroundColor`/`backgroundColor` not applied to derived `codeBackgroundColor` and `dataframeHeaderBackgroundColor`,bug,bug,bug,bug,bug,bug
+16429,https://github.com/streamlit/streamlit/issues/16429,"bug: `st.pyplot` crashes with an opaque PIL error for `format=""pdf""`, `""eps""`, `""ps""`, `""svgz""`",,bug,bug,bug,bug,bug
+16474,https://github.com/streamlit/streamlit/issues/16474,st.slider silently mis-represents dates outside the frontend number range,,bug,bug,bug,bug,bug
+16478,https://github.com/streamlit/streamlit/issues/16478,Add `dataframeHeaderTextColor` theme option for dataframe header text,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16523,https://github.com/streamlit/streamlit/issues/16523,"Unable to access Streamlit Cloud account and application: ""source IP address not allowed""",bug,bug,bug,bug,bug,bug
+16537,https://github.com/streamlit/streamlit/issues/16537,Allow disabling `Select All` in `st.multiselect`,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16538,https://github.com/streamlit/streamlit/issues/16538,st.color_picker cannot be fully interacted with when it's directly inside st.dialog,bug,bug,bug,bug,bug,bug
+16539,https://github.com/streamlit/streamlit/issues/16539,st.metric sparkline (chart_data) fails to render after a no-data -> data transition,bug,bug,bug,bug,bug,bug
+16570,https://github.com/streamlit/streamlit/issues/16570,Connection error,bug,bug,bug,bug,bug,bug
+16598,https://github.com/streamlit/streamlit/issues/16598,"st.spinner doesnt animate in recent versions (at least 1.60, and 1.61)",bug,enhancement,bug,bug,bug,bug
+16607,https://github.com/streamlit/streamlit/issues/16607,"`st.iframe` hardcodes the frame title, so every embed on a page has the same accessible name",bug,enhancement,bug,bug,bug,bug
+16611,https://github.com/streamlit/streamlit/issues/16611,`AppTest.switch_page()` cannot navigate to an `st.navigation` page that sets a custom `url_path`,bug,bug,bug,bug,bug,bug
+16618,https://github.com/streamlit/streamlit/issues/16618,Text overflow from expander container in sidebar,bug,bug,bug,bug,bug,bug
+16630,https://github.com/streamlit/streamlit/issues/16630,Typing issue for `st.selectbox` when `index: int | None` & `accept_new_options=False`,bug,bug,bug,bug,bug,enhancement
+16631,https://github.com/streamlit/streamlit/issues/16631,st.download_button: a filename containing a double quote produces a malformed Content-Disposition header,,bug,bug,bug,bug,bug
+16644,https://github.com/streamlit/streamlit/issues/16644,"Guest-to-host messages are only posted to window.parent, so a same-window embed host never receives them (METRICS_EVENT is dropped)",bug,bug,bug,bug,bug,bug
+16657,https://github.com/streamlit/streamlit/issues/16657,Modernize Streamlit's default light and dark themes,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16670,https://github.com/streamlit/streamlit/issues/16670,https://github.com/streamlit/streamlit/issues/6305,bug,bug,bug,bug,bug,bug
+16671,https://github.com/streamlit/streamlit/issues/16671,MMMENACE,bug,bug,bug,bug,bug,enhancement
+16672,https://github.com/streamlit/streamlit/issues/16672,MMMENACE,bug,bug,bug,bug,bug,bug
+16674,https://github.com/streamlit/streamlit/issues/16674,"is_mem_address_str() fails on uppercase hex addresses, breaking st.write() and st.help() object rendering on Windows",,bug,bug,bug,bug,bug
+16675,https://github.com/streamlit/streamlit/issues/16675,"st.slider corrupts min_value/max_value when bounds are reversed, silently producing a wrong range",,bug,bug,bug,bug,bug
+16676,https://github.com/streamlit/streamlit/issues/16676,"Stray 's' in config deprecation warning also disables textwrap.dedent(), leaving the message indented",,bug,bug,bug,bug,bug
+16677,https://github.com/streamlit/streamlit/issues/16677,StreamlitInvalidColorError message renders as one run-on line because bullets lack newlines,,bug,bug,bug,bug,bug
+16678,https://github.com/streamlit/streamlit/issues/16678,"mapbox.token deprecation expired 2026-05-01: logs ""IS NO LONGER SUPPORTED"" while the option still works",,bug,bug,bug,bug,bug
+16679,https://github.com/streamlit/streamlit/issues/16679,"Python unit tests are not portable to Windows (path separators, NamedTemporaryFile reopen, registry-dependent MIME type)",,bug,bug,bug,bug,bug
+16680,https://github.com/streamlit/streamlit/issues/16680,Broken relative link in .github/copilot-instructions.md and stale knip ignoreDependencies entries,,bug,bug,bug,bug,bug
+16686,https://github.com/streamlit/streamlit/issues/16686,st.date_input dropdown showing the wrong year in constrained range,bug,bug,bug,bug,bug,bug
+16697,https://github.com/streamlit/streamlit/issues/16697,st.file_uploader hangs indefinitely on small files when sentry_sdk.init() runs in-process before Streamlit starts,,bug,bug,bug,bug,bug
+16729,https://github.com/streamlit/streamlit/issues/16729,"Support inline tooltips in Markdown (hover text), e.g. via a `:tooltip[...]` directive",enhancement,enhancement,bug,enhancement,enhancement,enhancement
+16732,https://github.com/streamlit/streamlit/issues/16732,"`setTriggerValue` called during mount is dropped ~1 in 4 times when the component remounts, despite an explicit `key`",bug,bug,bug,bug,bug,bug
+16770,https://github.com/streamlit/streamlit/issues/16770,Runtime errors in Streamlit apps on HF Spaces rose 12.4% → 31.7% for the 2026 cohort while other SDKs fell,,bug,bug,bug,enhancement,bug
+16773,https://github.com/streamlit/streamlit/issues/16773,Clarify st.number_input return type when value= int | None,bug,bug,bug,bug,bug,bug
+16783,https://github.com/streamlit/streamlit/issues/16783,I cannot download the Intent Based Marketing exportables,bug,bug,bug,bug,bug,bug
+16841,https://github.com/streamlit/streamlit/issues/16841,"st.multiselect no longer inserts the first filtered option on Enter (works in 1.49.1, not in 1.62.0)",,bug,bug,bug,bug,bug
+16909,https://github.com/streamlit/streamlit/issues/16909,"st.data_editor NumberColumn: typing a value starting with ""."" (no leading zero) drops the decimal point and reads digits as a whole number",bug,bug,bug,bug,bug,bug
+16931,https://github.com/streamlit/streamlit/issues/16931,Unsafe `shell=True` grep interpolates snapshot filenames in `scripts/snapshot_cleanup.py`,,bug,bug,bug,enhancement,bug
+16977,https://github.com/streamlit/streamlit/issues/16977,Scroll to st.chat_input,bug,bug,bug,bug,bug,enhancement
+16997,https://github.com/streamlit/streamlit/issues/16997,OTEL middleware exception when ran via Streamlit's Starlette but not Uvicorn direct,bug,bug,bug,bug,bug,bug
+17011,https://github.com/streamlit/streamlit/issues/17011,Conditionally created dialog in a fragment stops logically existing after rerun of a fragment while still existing on the website,bug,bug,bug,bug,bug,bug
+17029,https://github.com/streamlit/streamlit/issues/17029,"`st.metric` docs promise gray for a zero delta but only the literal string `""0""` counts for strings, and the bundled skill's examples are all strings",bug,bug,bug,bug,bug,bug
+17074,https://github.com/streamlit/streamlit/issues/17074,"Pills/ToggleButtonGroup: all options render with ""selected"" style on fresh page load in Safari",bug,bug,bug,bug,bug,bug
+17082,https://github.com/streamlit/streamlit/issues/17082,GlobalHotkeys crashes on keydown/keyup events without a key,,bug,bug,bug,bug,bug
+17093,https://github.com/streamlit/streamlit/issues/17093,"BUG: wrong value returned by backend vs frontend, when a widget is rendered after a previous page run set a default value in session state",bug,bug,bug,bug,bug,bug
+17097,https://github.com/streamlit/streamlit/issues/17097,Support for websockets >= 17.x,bug,enhancement,bug,bug,bug,bug
+17107,https://github.com/streamlit/streamlit/issues/17107,Dialog crashes on keydown events without a key,bug,bug,bug,bug,enhancement,bug
+17112,https://github.com/streamlit/streamlit/issues/17112,st.button lost callback from a fragment > dialog > fragment,bug,bug,bug,bug,bug,bug
+17119,https://github.com/streamlit/streamlit/issues/17119,Keyed persist_state=None remount can reset the UI while st.session_state[key] still holds the previous value,bug,bug,bug,bug,bug,bug
+17126,https://github.com/streamlit/streamlit/issues/17126,`aria-expanded` on elements with no role: sidebar `<section>` and `st.date_input` field fail axe `aria-allowed-attr` (WCAG 4.1.2),,bug,bug,bug,bug,bug
+17127,https://github.com/streamlit/streamlit/issues/17127,"`st.dataframe` toolbar buttons are 22.4px, below the WCAG 2.2 24px minimum target size (axe `target-size`)",,enhancement,bug,bug,bug,enhancement
+17195,https://github.com/streamlit/streamlit/issues/17195,Programmatically set selections fail for empty selection,bug,bug,bug,bug,bug,bug
+17215,https://github.com/streamlit/streamlit/issues/17215,Custom Components v2 trigger is silently lost when another widget updates while its rerun is queued,bug,bug,bug,bug,bug,bug
+17216,https://github.com/streamlit/streamlit/issues/17216,"AppTest: an `st.components.v2` component defined in an imported module is ""not registered"" in later AppTest instances",bug,bug,bug,bug,bug,bug
+17249,https://github.com/streamlit/streamlit/issues/17249,AppTest drops page-persistent widget state on a same-page rerun,,bug,bug,bug,bug,bug
+17264,https://github.com/streamlit/streamlit/issues/17264,Button in horizontal container shows native browser title tooltip even when the label is not truncated,bug,enhancement,bug,bug,bug,bug
+17298,https://github.com/streamlit/streamlit/issues/17298,Unknown-attribute lookup on streamlit imports modules since 1.65 (breaks iteration over sys.modules),bug,bug,bug,bug,bug,bug
+17309,https://github.com/streamlit/streamlit/issues/17309,Tooltips render far above the hovered element in 1.65.0,bug,bug,bug,bug,bug,bug
+17338,https://github.com/streamlit/streamlit/issues/17338,Main scroll region (`stMain`) takes keyboard focus with no visible focus indicator,,enhancement,bug,bug,bug,bug
+17339,https://github.com/streamlit/streamlit/issues/17339,"Top navigation section dropdown: no arrow-key support, and its items come last in the Tab order",,enhancement,bug,bug,bug,bug
+17402,https://github.com/streamlit/streamlit/issues/17402,"getCookie throws SecurityError in an iframe sandboxed without allow-same-origin, so the websocket never opens",bug,bug,bug,bug,bug,bug
+17416,https://github.com/streamlit/streamlit/issues/17416,Improve app-shell landmarks and add a skip link (WCAG 2.4.1),enhancement,enhancement,bug,enhancement,enhancement,enhancement
+17422,https://github.com/streamlit/streamlit/issues/17422,Allow pyarrow 26 (needed for Python 3.15 wheels),,enhancement,bug,bug,bug,bug
+17522,https://github.com/streamlit/streamlit/issues/17522,"Bug: Update a toast message example fails, even on docs page",bug,bug,bug,bug,bug,bug
+17528,https://github.com/streamlit/streamlit/issues/17528,`st.chat_input(accept_audio=True)`: recording waveform disappears once the text area has expanded to multiple lines,bug,bug,bug,bug,bug,bug
+17562,https://github.com/streamlit/streamlit/issues/17562,Button help tooltip reopens and sticks after closing the st.dialog it opened,bug,bug,bug,bug,bug,bug
+17563,https://github.com/streamlit/streamlit/issues/17563,StreamlitInvalidLayoutContextError with outside.empty(),bug,bug,bug,bug,bug,bug
+17585,https://github.com/streamlit/streamlit/issues/17585,"st.audio_input in the sidebar shows ""An error has occurred, please try again."" after a successful recording",bug,bug,bug,bug,bug,bug
+17586,https://github.com/streamlit/streamlit/issues/17586,Allow Pillow 13 in the published dependency range,,enhancement,bug,bug,enhancement,bug
+17587,https://github.com/streamlit/streamlit/issues/17587,Allow Pillow 13 (raise upper bound to <14),,enhancement,bug,bug,enhancement,bug
+17612,https://github.com/streamlit/streamlit/issues/17612,"Parallel fragments can't write to outside containers, but docs and errors suggest workarounds that loop",bug,bug,bug,bug,bug,bug
+17638,https://github.com/streamlit/streamlit/issues/17638,"Console warning ""Invalid color passed for textColor in theme.sidebar"" whenever any custom theme option is set",,bug,bug,bug,bug,bug
+17665,https://github.com/streamlit/streamlit/issues/17665,`st.plotly_chart(theme=None)` still applies the active theme's font color: invisible texts on light figures in dark mode,bug,bug,bug,bug,bug,bug
+17733,https://github.com/streamlit/streamlit/issues/17733,BUG Report st.toast,bug,bug,bug,bug,bug,bug
+17771,https://github.com/streamlit/streamlit/issues/17771,st.dataframe with a fixed pixel height does not show all rows in fullscreen mode,,bug,bug,bug,bug,bug
+17801,https://github.com/streamlit/streamlit/issues/17801,"Free-threaded Python: DeltaGenerator.__init__ rewrites mixin __module__ on every instance, serializing script threads",,bug,bug,bug,bug,bug
+17839,https://github.com/streamlit/streamlit/issues/17839,Preload the Material Symbols icon font so icons don't show loading artifacts on first load,enhancement,enhancement,bug,enhancement,enhancement,bug
+17840,https://github.com/streamlit/streamlit/issues/17840,Add `icon` parameter to `st.selectbox`,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+17857,https://github.com/streamlit/streamlit/issues/17857,st.date_input() Date Range: Second click overwrites date selected from first click when changing month/year,bug,bug,bug,bug,bug,bug
+17888,https://github.com/streamlit/streamlit/issues/17888,Streamlit number formats for st.echarts_chart axis labels,enhancement,enhancement,bug,enhancement,enhancement,enhancement
+17957,https://github.com/streamlit/streamlit/issues/17957,`st.date_input` accepts reversed date ranges from query parameters,,bug,bug,bug,bug,bug
+18018,https://github.com/streamlit/streamlit/issues/18018,st.dataframe with a pixel height draws over elements below it after resizing with the drag handle,,bug,bug,bug,bug,bug

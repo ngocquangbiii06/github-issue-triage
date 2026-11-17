@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "n_dev": 757,
+    "n_test": 187,
+    "test_class_counts": {
+      "bug": 144,
+      "enhancement": 43
+    },
+    "cost_usd": 0.0,
+    "note": "latency = thời gian predict trên CPU local, chia đều cho số issue"
+  },
+  "results": {
+    "majority": {
+      "dev_cv_macro_f1": null,
+      "params": null,
+      "latency_ms_per_issue": 0.0,
+      "test_macro_f1": 0.435,
+      "test_accuracy": 0.7701,
+      "test_confusion[bug,enh]": [
+        [
+          144,
+          0
+        ],
+        [
+          43,
+          0
+        ]
+      ],
+      "misfiled_caught": "0/8"
+    },
+    "template_label": {
+      "dev_cv_macro_f1": null,
+      "params": null,
+      "latency_ms_per_issue": 0.0,
+      "test_macro_f1": 0.8594,
+      "test_accuracy": 0.9144,
+      "test_confusion[bug,enh]": [
+        [
+          144,
+          0
+        ],
+        [
+          16,
+          27
+        ]
+      ],
+      "misfiled_caught": "0/8"
+    },
+    "tfidf_full": {
+      "dev_cv_macro_f1": 0.9452,
+      "params": {
+        "clf__C": 1
+      },
+      "latency_ms_per_issue": 0.5,
+      "test_macro_f1": 0.8704,
+      "test_accuracy": 0.9144,
+      "test_confusion[bug,enh]": [
+        [
+          140,
+          4
+        ],
+        [
+          12,
+          31
+        ]
+      ],
+      "misfiled_caught": "0/8"
+    },
+    "tfidf_clean": {
+      "dev_cv_macro_f1": 0.8573,
+      "params": {
+        "clf__C": 10
+      },
+      "latency_ms_per_issue": 0.134,
+      "top_bug_terms": [
+        "when",
+        "error",
+        "correctly",
+        "with",
+        "not",
+        "app",
+        "the",
+        "bug",
+        "has",
+        "does",
+        "issue",
+        "works",
+        "after",
+        "was",
+        "does not",
+        "string",
+        "working",
+        "message",
+        "incorrect",
+        "seem"
+      ],
+      "top_enhancement_terms": [
+        "add",
+        "support",
+        "would",
+        "we",
+        "be",
+        "allow",
+        "to",
+        "make",
+        "would be",
+        "parameter",
+        "for",
+        "in st",
+        "to st",
+        "st",
+        "currently",
+        "it would",
+        "use",
+        "should",
+        "dataframe",
+        "feature"
+      ],
+      "test_macro_f1": 0.8056,
+      "test_accuracy": 0.8717,
+      "test_confusion[bug,enh]": [
+        [
+          136,
+          8
+        ],
+        [
+          16,
+          27
+        ]
+      ],
+      "misfiled_caught": "3/8"
+    }
+  }
+}
