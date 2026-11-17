@@ -46,3 +46,37 @@ Trong test có 8 issue bị maintainer đổi nhãn so với form. Tin nhãn for
 
 **5. `class_weight="balanced"` làm gì?**
 Tăng trọng số lỗi ở lớp hiếm tỉ lệ nghịch với tần suất, để model không chỉ đoán lớp đông.
+
+## Task 01 — Fetch có cache và báo cáo nhãn
+
+**1. Làm sao tránh hỏng snapshot khi chương trình bị ngắt?**
+Ghi toàn bộ nội dung vào file tạm trong cùng thư mục, flush/fsync rồi dùng `os.replace`. File đích chỉ được thay khi file tạm đã ghi xong. Mỗi file được thay nguyên tử riêng, không phải một transaction chung cho snapshot và metadata.
+
+**2. Chạy lại tiết kiệm API ở đâu?**
+Events đã có file cache thì đọc local, kể cả cache rỗng. Events mới chỉ được ghi cache sau khi lấy đủ các trang. Danh sách issue vẫn được lấy lại để có các issue đóng mới nhất; metadata đếm số trang và PR thực sự đã duyệt của lần chạy đó.
+
+**3. Số issue có nhãn khác số lần gắn nhãn thế nào?**
+Độ phủ dùng nhãn hiện tại, mỗi nhãn đếm tối đa một lần trên mỗi issue. Người gắn nhãn được đếm qua từng event `labeled`, kể cả nhãn sau đó bị gỡ; event `unlabeled` không làm tăng số lần gắn.
+
+**4. Báo cáo chia thời gian và nhận diện bot ra sao?**
+Sắp issue theo `created_at`, hòa thì theo `number`; lấy floor(0.8 × N) issue cũ nhất. Actor có login chứa `bot` được xếp nhóm bot trước, rồi mới so với tác giả; actor còn lại hoặc thiếu thông tin vào other. Nhóm other không chứng minh actor có quyền maintainer.
+
+**5. Test API offline kiểm tra được gì?**
+Mock response ở biên HTTP để chạy logic thật về Link header, lọc PR, dừng đủ N, rate limit và cache. Mock `time.sleep` để xác nhận khoảng chờ mà không chờ thật. Fixture filesystem kiểm tra metadata và báo cáo; chặn `requests.Session.request` để test không vô tình gọi mạng.
+
+## Task 03 — LLM classifier
+
+**1. Vì sao dùng strict JSON schema mà vẫn validate ở client?**
+Schema phía API giúp ép cấu trúc, còn client kiểm tra lại nhãn hợp lệ, field bắt buộc, confidence và độ dài reason. Model hoặc response lỗi vẫn có thể không tuân theo hợp đồng; dữ liệu sai phải retry rồi chuyển người duyệt.
+
+**2. Vì sao AREAS và mô tả phải nằm trong config?**
+Danh sách area chưa chốt nên prompt và schema cùng đọc một nguồn. Hash tính trên prompt đã chèn danh sách, mô tả và schema; đổi taxonomy sẽ không dùng nhầm cache của prompt cũ.
+
+**3. Em xử lý 429 và hết quota ngày thế nào?**
+Đọc Retry-After dạng số giây hoặc HTTP date. Nếu lớn hơn 120 giây thì ném QuotaExhausted để dừng lượt chạy; thiếu header thì dùng exponential backoff kèm jitter, giới hạn số lần retry.
+
+**4. Cache giúp tiết kiệm quota nhưng cần tránh lỗi gì?**
+Khóa gồm issue number, prompt hash và model; kiểm tra thêm hash nội dung để phát hiện issue đã sửa. Chỉ cache dự đoán hợp lệ, ghi nguyên tử; cache hỏng thì gọi lại. Cache hit không phát sinh token mới.
+
+**5. Khi nào cần người duyệt, và phát hiện gửi nhầm form ra sao?**
+Confidence dưới ngưỡng hoặc status error thì needs_human=True. So form_type_guess với template_label hoặc form gốc để suy ra is_misfiled; thiếu thông tin form thì trả None, không đoán là đúng hay sai.

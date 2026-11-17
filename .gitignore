@@ -11,6 +11,7 @@ __pycache__/
 
 # raw data (kéo lại được bằng script, không commit)
 data/raw/
+data/cache/
 
 # n8n / docker volumes
 n8n_data/
