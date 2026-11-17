@@ -21,3 +21,8 @@ pg_data/
 Thumbs.db
 .vscode/
 .idea/
+
+# agent logs
+logs/
+.test-tmp/
+.pytest_cache/
