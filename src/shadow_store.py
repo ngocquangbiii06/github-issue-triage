@@ -192,6 +192,18 @@ def finish_run(
         )
 
 
+def recent_runs(limit: int = 10) -> list[dict]:
+    """Return the latest runs, including any still in progress."""
+    query = select(runs).order_by(runs.c.run_id.desc()).limit(limit)
+    with _engine().connect() as connection:
+        rows = [dict(row) for row in connection.execute(query).mappings()]
+    for row in rows:
+        for field in ("started_at", "finished_at"):
+            if row[field] is not None:
+                row[field] = _as_utc(row[field]).isoformat()
+    return rows
+
+
 def upsert_ground_truth(issue_number: int, **fields) -> None:
     """Patch human labels and refresh checked_at unless supplied explicitly."""
     checked_at = fields.pop("checked_at", None)
