@@ -80,6 +80,9 @@ Spec task sau có thể được chỉnh khi có kết quả task trước (vd. 
   - Cấu hình chấm test đã đóng băng: `reports/frozen_test_config.json` (hash prompt/dataset/TF-IDF, ensemble tfidf_threshold t=0,50).
   - Docker: postgres + n8n 2.48.4 + predictor chạy (`docker compose ps`). Workflow `shadow_mode_noauth.json` đã publish trong n8n (chưa có GitHub token; bản có token chờ chủ project dán token vào credential "GitHub Read Only").
   - Code review (Codex, `logs/codex-review-r1.log`, 19 phát hiện) → task 09. Codex HẾT HẠN MỨC giữa task 09 lúc 13:05 (mở lại 16:28): test mới đã viết nhưng code chưa → 31 test fail, CHƯA commit. Đã hẹn Codex làm tiếp lúc 16:35. Nếu Codex vẫn hết: dán `tasks/09-review-fixes.md` sang Antigravity, nói rõ test mới đã có trong worktree.
+  - Task 09 XONG (commit 9622a18): test do Codex viết, code do Gemini 4 Hydrogen viết (2 vòng), 162 test pass. Predictor bật `PREDICTOR_TOKEN` (401 nếu thiếu), workflow no-auth đã nạp lại + publish.
+  - Thứ tự thợ dự phòng: Codex `gpt-6.2-sol` → Antigravity `agy` model `gemini-4-argon-high` → `gemini-4-hydrogen-high`.
+  - Antigravity CLI (`~/.gemini/bin/agy.exe`, v1.5.9): `--mode auto` không có cho tài khoản; Argon treo (2026-11-18 chiều); headless chỉ dùng `--mode accept-edits --sandbox` (SỬA FILE, KHÔNG CHẠY SHELL). KHÔNG cấp quyền shell: thử `permissions.deny` cho `git commit` thì agent vẫn tự chạy lại ngoài sandbox và commit được (đã gỡ commit thử). Người review tự chạy test, gửi lỗi qua `agy -c -p ...`.
   - Hạn mức token/ngày thật: ~320K token đã dùng trước khi bị chặn (không có header TPD).
   - Tiếp theo: chọn prompt → chạy test 1 lần (`eval_llm.py --split test --prompt ...`, resume được) → `ensemble.py`, `compare.py`, `error_analysis.py`, `make_readme_tables.py` → shadow mode chạy thật.
   - Nếu Claude hết lượt giữa task 02: chạy `uv run pytest tests -q -p no:cacheprovider`, rồi 4 lệnh "Người review chạy thật" trong spec, kiểm tra số trong `reports/` khớp với dữ liệu, sau đó commit.
