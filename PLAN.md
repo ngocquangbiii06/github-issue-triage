@@ -45,6 +45,11 @@ Streamlit **đã có AI triage**: `.github/workflows/ai-issue-triage.yml` chạy
 - ⇒ Ground truth phải **chỉ dùng nhãn người gắn**, nếu không là học lại output của một LLM khác.
 - Area do người gắn chỉ còn 359 issue; chia theo thời gian thì test có lớp chỉ 2–3 mẫu → không đủ.
 
+## Groq — hạn mức đo thật (header response, 2026-11-18)
+- `openai/gpt-oss-20b`, `openai/gpt-oss-120b`: `x-ratelimit-limit-requests: 1000` (theo ngày), `x-ratelimit-limit-tokens: 8000` (theo phút). Token/ngày không có trong header (docs nói 200K — chưa xác minh).
+- `llama-3.1-8b-instant`: 404, tài khoản không có quyền.
+- Call thử: prompt 111 token, completion 31–35 token; latency 0,8–1,7 s.
+
 ## Quyết định 2026-11-17 (chủ project chốt)
 Bài toán chính = **component group**: gộp 110 nhãn `feature:*` (chỉ nhãn người gắn) thành 7 nhóm, định nghĩa theo **tên nhãn** trước khi chạy model (`src/taxonomy.py`): data_display, charts_media, input_widgets, layout_navigation, text_status_theming, runtime_state, platform_integration. Issue thuộc ≥2 nhóm = `multi` → loại khỏi đánh giá nhưng có đếm.
 Đo sơ bộ (chia 80/20 theo thời gian trên các issue có nhãn feature): 1.620 issue, dev 1.296 / test 324; test mỗi nhóm 20–70 mẫu, `multi` 36. (Số chính thức do `src/build_dataset.py` sinh ra ở task 02.)

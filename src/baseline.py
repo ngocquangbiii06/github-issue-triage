@@ -1,4 +1,6 @@
-"""Baseline phân loại type:bug vs type:enhancement.
+"""Baseline lịch sử phân loại type:bug vs type:enhancement trên snapshot 1.000 issue.
+
+Chạy lại dùng dataset hiện tại và ghi các file hậu tố _rerun.
 
 So sánh:
   majority        : luôn đoán lớp đông nhất của dev
@@ -12,6 +14,7 @@ Chạy: uv run python src/baseline.py
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -42,6 +45,7 @@ def fit_tfidf(dev: pd.DataFrame, col: str):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
     df = pd.read_parquet("data/processed/issues.parquet")
     df = df[df.target.isin(LABELS)].copy()
     dev, test = df[df.split == "dev"], df[df.split == "test"].copy()
@@ -78,10 +82,12 @@ def main():
 
     meta = {"n_dev": len(dev), "n_test": len(test), "test_class_counts": test.target.value_counts().to_dict(),
             "cost_usd": 0.0, "note": "latency = thời gian predict trên CPU local, chia đều cho số issue"}
-    (REP / "results_baseline.json").write_text(json.dumps({"meta": meta, "results": results}, indent=2, ensure_ascii=False),
-                                               encoding="utf-8")
+    (REP / "results_baseline_rerun.json").write_text(
+        json.dumps({"meta": meta, "results": results}, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
     test[["number", "url", "title", "template_label", "target"] + [f"pred_{n}" for n in preds]].to_csv(
-        REP / "baseline_test_predictions.csv", index=False, encoding="utf-8")
+        REP / "baseline_test_predictions_rerun.csv", index=False, encoding="utf-8")
 
     print("\n| model | dev CV macro-F1 | test macro-F1 | test acc | misfiled caught |")
     print("|---|---|---|---|---|")

@@ -1,0 +1,258 @@
+number,url,title,component,pred,pred_probability
+11883,https://github.com/streamlit/streamlit/issues/11883,Additional validation for st.file_uploader files,input_widgets,input_widgets,0.780647564483641
+11888,https://github.com/streamlit/streamlit/issues/11888,Markdown inline code block are broken with `unsafe_allow_html=True` since `1.46.0`,text_status_theming,text_status_theming,0.8269800886472495
+11891,https://github.com/streamlit/streamlit/issues/11891,`st.chat_input` hidden by mobile browser UI on Streamlit 1.46.0+,input_widgets,input_widgets,0.6057219195737104
+11900,https://github.com/streamlit/streamlit/issues/11900,st.logout does not end the session with the OIDC provider,platform_integration,platform_integration,0.3366189845398931
+11906,https://github.com/streamlit/streamlit/issues/11906,"st.altair_chart() ""Unrecognized data set"" error interrupts chart rendering",charts_media,charts_media,0.9457156917262567
+11907,https://github.com/streamlit/streamlit/issues/11907,Altair charts do not expand with window resize,charts_media,charts_media,0.9642679528976745
+11921,https://github.com/streamlit/streamlit/issues/11921,--scrollbar-width CSS variable incorrectly set to 0px on cloud apps,layout_navigation,layout_navigation,0.5360913460445207
+11933,https://github.com/streamlit/streamlit/issues/11933,`theme.dataframeHeaderBackgroundColor` does not extend through scrollbar region,data_display,data_display,0.5310268537495018
+11939,https://github.com/streamlit/streamlit/issues/11939,Quick select for `st.date_input` allows invalid selections,input_widgets,input_widgets,0.9657487517863081
+11949,https://github.com/streamlit/streamlit/issues/11949,select box does not support multiple not unique labels anymore. v.1.46.1,input_widgets,input_widgets,0.5220582537190054
+11950,https://github.com/streamlit/streamlit/issues/11950,`theme.dataframeHeaderBackgroundColor` shows incorrect color and changing appearance when it includes an alpha value,data_display,text_status_theming,0.5305239179502595
+11951,https://github.com/streamlit/streamlit/issues/11951,`st.toast` does not utilize theme,text_status_theming,text_status_theming,0.7752038969033703
+11960,https://github.com/streamlit/streamlit/issues/11960,`codeFontWeight` can't be set in the sidebar (breaking the pattern with other code font configuration),text_status_theming,text_status_theming,0.39964164639591687
+11963,https://github.com/streamlit/streamlit/issues/11963,Fractional pixel size getting rounded for `headingFontSize` config option,text_status_theming,text_status_theming,0.32217489944217365
+11968,https://github.com/streamlit/streamlit/issues/11968,More flexibility to add items to the top menu bar,layout_navigation,layout_navigation,0.7167810973017512
+11970,https://github.com/streamlit/streamlit/issues/11970,Issue with creating a multi-page Streamlit app with custom navigation in the sidebar.,layout_navigation,layout_navigation,0.50263932189797
+11972,https://github.com/streamlit/streamlit/issues/11972,Vertical st.segmented_control,input_widgets,input_widgets,0.4720288732631886
+11975,https://github.com/streamlit/streamlit/issues/11975,`st.pills` and `st.segmented_control` raise `StreamlitDuplicateElementId` error even if labels differ,input_widgets,input_widgets,0.7454155402072027
+11976,https://github.com/streamlit/streamlit/issues/11976,Bold code font is not bold,text_status_theming,text_status_theming,0.835024021589951
+11980,https://github.com/streamlit/streamlit/issues/11980,Ability to Set Default Sidebar Width,layout_navigation,layout_navigation,0.416437783662365
+11985,https://github.com/streamlit/streamlit/issues/11985,Selected cell overlay in `st.dataframe` is cut off,data_display,data_display,0.8520669348770737
+11991,https://github.com/streamlit/streamlit/issues/11991,Don't show JPG and JPEG on `st.file_uploader`,input_widgets,input_widgets,0.7385197486870049
+11996,https://github.com/streamlit/streamlit/issues/11996,`st.code` with large text is causing a RangeError,text_status_theming,text_status_theming,0.5879835063870691
+12004,https://github.com/streamlit/streamlit/issues/12004,`RuntimeError: no running event loop` after upgrading to Python 3.13,runtime_state,platform_integration,0.6094416268494496
+12005,https://github.com/streamlit/streamlit/issues/12005,Make `st.context.ip_address` work with a proxy or load balancer by setting Tornado's `xheaders` parameter,runtime_state,platform_integration,0.5110684009546397
+12013,https://github.com/streamlit/streamlit/issues/12013,Widget's value not accessible via `st.session_state` during testing with `AppTest`,platform_integration,platform_integration,0.6593586611361957
+12016,https://github.com/streamlit/streamlit/issues/12016,The sidebar state resets on screen resize,layout_navigation,layout_navigation,0.8057137018419209
+12029,https://github.com/streamlit/streamlit/issues/12029,st.navigation(position='top') with only 1 item that is a section is hidden,layout_navigation,layout_navigation,0.7384584080000568
+12064,https://github.com/streamlit/streamlit/issues/12064,"Altair dependency in 1.46 too broad, cannot render documentation example",charts_media,charts_media,0.7225066266497021
+12067,https://github.com/streamlit/streamlit/issues/12067,st.pills incorrectly adding line breaks on the last option (if the a previous pill above it has exactly 1 option),input_widgets,input_widgets,0.40464231078838203
+12068,https://github.com/streamlit/streamlit/issues/12068,`st.feedback` shouldn't wrap,input_widgets,text_status_theming,0.36765608544089395
+12071,https://github.com/streamlit/streamlit/issues/12071,st.line_chart uses columns in wrong order,charts_media,data_display,0.34366562221082897
+12079,https://github.com/streamlit/streamlit/issues/12079,st.chat_input does not revert to single-line height after multi-line input (Streamlit 1.47.1),input_widgets,input_widgets,0.7862623505284514
+12082,https://github.com/streamlit/streamlit/issues/12082,Introduce Select All in Hiding Columns in UI,data_display,data_display,0.49197059553540445
+12106,https://github.com/streamlit/streamlit/issues/12106,Support text/content align in st.dataframe,data_display,data_display,0.6862418480723842
+12121,https://github.com/streamlit/streamlit/issues/12121,Adding `key` for `form_submit_button`,input_widgets,input_widgets,0.5935749971540875
+12130,https://github.com/streamlit/streamlit/issues/12130,AdvancedLayouts 'content' width option for `st.container`,layout_navigation,input_widgets,0.30564846382970406
+12136,https://github.com/streamlit/streamlit/issues/12136,slider and select_slider tick labels,input_widgets,input_widgets,0.36895722744543186
+12144,https://github.com/streamlit/streamlit/issues/12144,st.logout() doesn't redirect to correct Cognito ESE,platform_integration,platform_integration,0.41689251302547586
+12146,https://github.com/streamlit/streamlit/issues/12146,file_uploader allows to remove files despite disabled = True,input_widgets,input_widgets,0.5847656896592657
+12149,https://github.com/streamlit/streamlit/issues/12149,Code blocks in `label` make `st.expander` criminally ugly,layout_navigation,text_status_theming,0.7675116917308062
+12165,https://github.com/streamlit/streamlit/issues/12165,"State not working as expected, at least for checkboxes",runtime_state,input_widgets,0.509132998182113
+12166,https://github.com/streamlit/streamlit/issues/12166,"If `showEmailPrompt` is false, but there is no email configured, ""Activation email not valid"" error results",platform_integration,platform_integration,0.6298988426398849
+12169,https://github.com/streamlit/streamlit/issues/12169,Breaking Change: Streamlit 1.48 breaks st.logout(),platform_integration,platform_integration,0.37936046871464996
+12189,https://github.com/streamlit/streamlit/issues/12189,Layout issue in file_uploader,input_widgets,input_widgets,0.7856564872404783
+12191,https://github.com/streamlit/streamlit/issues/12191,Selection not returning from plotly_chart when clicking series with only nulls in one of hover_data series,charts_media,charts_media,0.6797733679711395
+12193,https://github.com/streamlit/streamlit/issues/12193,Trying to use st.login() with Authentik,platform_integration,platform_integration,0.7314691050115237
+12205,https://github.com/streamlit/streamlit/issues/12205,"st.selectbox(..., accept_new_options=True) does not allow adding new options on mobile (iOS & Android)",input_widgets,input_widgets,0.6480510780022832
+12217,https://github.com/streamlit/streamlit/issues/12217,"Add `height=""stretch""` to `st.tabs`",layout_navigation,layout_navigation,0.342112893274887
+12227,https://github.com/streamlit/streamlit/issues/12227,`TypeError: Cannot read properties of undefined (reading 'headerRowMarkerDisabled')`,data_display,data_display,0.4866854508791801
+12229,https://github.com/streamlit/streamlit/issues/12229,Shorten numbers in `st.metric`,data_display,data_display,0.5757386758988124
+12230,https://github.com/streamlit/streamlit/issues/12230,Clicking on column visibility menu in `st.dataframe` opens column menu behind it,data_display,data_display,0.7524348507576957
+12237,https://github.com/streamlit/streamlit/issues/12237,Automatically hide range index in `st.dataframe` if row selections are active,data_display,data_display,0.6954103625596108
+12238,https://github.com/streamlit/streamlit/issues/12238,Multi-column selections in `st.dataframe` should be additive,data_display,data_display,0.8816417589162571
+12243,https://github.com/streamlit/streamlit/issues/12243,Show individual pages in the top nav bar outside of a section,layout_navigation,layout_navigation,0.9504103834674055
+12249,https://github.com/streamlit/streamlit/issues/12249,Multiple dashboards open locally with same oauth configuration,platform_integration,platform_integration,0.3949616789401563
+12268,https://github.com/streamlit/streamlit/issues/12268,Add config height to st.selectbox,input_widgets,input_widgets,0.7603407943686677
+12276,https://github.com/streamlit/streamlit/issues/12276,download_button support to execute pre download callable,input_widgets,input_widgets,0.7587832760847142
+12280,https://github.com/streamlit/streamlit/issues/12280,Deprecate `**kwargs` in `st.plotly_chart` and add `config` instead,charts_media,charts_media,0.43396940211083596
+12293,https://github.com/streamlit/streamlit/issues/12293,`st.date_input()` date range quick select input inconsistent `max_value` validation,input_widgets,input_widgets,0.9502987562192932
+12298,https://github.com/streamlit/streamlit/issues/12298,Icon for `st.metric`,data_display,text_status_theming,0.5029536387034617
+12302,https://github.com/streamlit/streamlit/issues/12302,Support Apache ECharts natively,charts_media,charts_media,0.47980642213329483
+12308,https://github.com/streamlit/streamlit/issues/12308,Support `decimal.Decimal` in `st.metric`,data_display,data_display,0.3183759658346609
+12311,https://github.com/streamlit/streamlit/issues/12311,Make all widgets use the same font size,text_status_theming,layout_navigation,0.3083958059821368
+12315,https://github.com/streamlit/streamlit/issues/12315,"When uploading multiple files with st.chat_input, the X to remove file is not visually close to its file",input_widgets,input_widgets,0.8534878358834262
+12317,https://github.com/streamlit/streamlit/issues/12317,"Add a ""clear all"" button to file uploader",input_widgets,input_widgets,0.925291370929726
+12318,https://github.com/streamlit/streamlit/issues/12318,"When using directory file upload with restricted type, the user is prompted to upload more than the allowed file type",input_widgets,input_widgets,0.9136254771812758
+12326,https://github.com/streamlit/streamlit/issues/12326,`st.logo` can push minimise button outside sidebar,charts_media,charts_media,0.2918476055367857
+12340,https://github.com/streamlit/streamlit/issues/12340,streamlit.components.v1 height BUG,platform_integration,input_widgets,0.37234540847567693
+12349,https://github.com/streamlit/streamlit/issues/12349,number_input not accepting keyboard input correctly,input_widgets,input_widgets,0.8506247791606041
+12355,https://github.com/streamlit/streamlit/issues/12355,st.pdf does not work in community cloud,charts_media,input_widgets,0.6576430313347918
+12356,https://github.com/streamlit/streamlit/issues/12356,Add option to download the pdf file and copy text from rendered pdf in st.pdf,charts_media,input_widgets,0.3528821678790581
+12359,https://github.com/streamlit/streamlit/issues/12359,Error when using st.segmented_control: ValueError 'content: O is not in list' at second call to run(),platform_integration,platform_integration,0.8935302638571526
+12360,https://github.com/streamlit/streamlit/issues/12360,Custom layout in st.set_page_config,layout_navigation,layout_navigation,0.4091851791937053
+12702,https://github.com/streamlit/streamlit/issues/12702,Support for Multiple Named Custom Themes,text_status_theming,text_status_theming,0.5875368293701883
+12366,https://github.com/streamlit/streamlit/issues/12366,Markdown overflows in st.container,text_status_theming,text_status_theming,0.6513970884808228
+12373,https://github.com/streamlit/streamlit/issues/12373,Disable Download and Copy from Dataframe,data_display,data_display,0.42629352424243655
+12374,https://github.com/streamlit/streamlit/issues/12374,`st.write` should show an in-app deprecation warning when using `kwargs`,text_status_theming,text_status_theming,0.35551499402096576
+12381,https://github.com/streamlit/streamlit/issues/12381,"Allow mixed flat + grouped navigation in st.navigation when position=""top""",layout_navigation,layout_navigation,0.9356627945245196
+12386,https://github.com/streamlit/streamlit/issues/12386,"Shift+Enter to create new line in data editor not working in 1.49.1, this is working 1.47",data_display,data_display,0.9480547120312693
+12387,https://github.com/streamlit/streamlit/issues/12387,Incorrect MIME types for `st.pdf` script on Windows,charts_media,platform_integration,0.36841349653121186
+12388,https://github.com/streamlit/streamlit/issues/12388,Pills do not show selected value(s) if disabled,input_widgets,input_widgets,0.35062557672942024
+12390,https://github.com/streamlit/streamlit/issues/12390,Regression in v1.49.0 when showing layered altair chart in dialog - tooltips not showing when a facet option is specified,charts_media,charts_media,0.9047084476039333
+12391,https://github.com/streamlit/streamlit/issues/12391,[1.49.0] `st.dataframe` and `st.data_editor` are not accepting flex layouts values for `height`,data_display,data_display,0.8471359102258651
+12392,https://github.com/streamlit/streamlit/issues/12392,Fixing state management issues with Streamlit's st.pills component where selections get reset when available options change dynamically and pills require double-clicks to toggle,input_widgets,input_widgets,0.5566669548255626
+12415,https://github.com/streamlit/streamlit/issues/12415,Option to expand navigation bar missing,layout_navigation,layout_navigation,0.8115585017608461
+12416,https://github.com/streamlit/streamlit/issues/12416,Add audio column for `st.dataframe`,data_display,data_display,0.837196454661874
+12417,https://github.com/streamlit/streamlit/issues/12417,"Add title to status callouts (`st.info`, etc)",text_status_theming,text_status_theming,0.5389790769465873
+12426,https://github.com/streamlit/streamlit/issues/12426,Add theming config option for code text color,text_status_theming,text_status_theming,0.41578051055084486
+12432,https://github.com/streamlit/streamlit/issues/12432,"Using HTML for putting an image (img src=""app/static/imagefile.png"") not working despite all prerequisites present",text_status_theming,text_status_theming,0.31349565567323345
+12442,https://github.com/streamlit/streamlit/issues/12442,Optimize API for type checking with `ty`,runtime_state,text_status_theming,0.3181921330841637
+12443,https://github.com/streamlit/streamlit/issues/12443,Customizable and more informative `st.column_config.LineChartColumn`,data_display,data_display,0.38224361280904345
+12444,https://github.com/streamlit/streamlit/issues/12444,Error when following documentation on Streamlit Login,platform_integration,platform_integration,0.7252377997965241
+12446,https://github.com/streamlit/streamlit/issues/12446,Audio Input Waveform Colors Not Updating When Recording After Seek/Pause,input_widgets,input_widgets,0.6080397194600818
+12453,https://github.com/streamlit/streamlit/issues/12453,st-pdf throws a network error when running locally,charts_media,input_widgets,0.6830492401768
+12454,https://github.com/streamlit/streamlit/issues/12454,"components.html(..., height=0) still renders ~150px vertical space (cannot collapse to 0)",platform_integration,platform_integration,0.36000291687566344
+12504,https://github.com/streamlit/streamlit/issues/12504,More control of the customize theme options,text_status_theming,text_status_theming,0.2944655184353242
+12506,https://github.com/streamlit/streamlit/issues/12506,Memory leak caused by session state persisting after tab closed,runtime_state,runtime_state,0.6055550774856787
+12515,https://github.com/streamlit/streamlit/issues/12515,Deselecting the dataframe column also deselects the row(s),data_display,data_display,0.9713772155873337
+12518,https://github.com/streamlit/streamlit/issues/12518,st.login fails for users with large number of AD Groups using MS Entra OIDC Provider,platform_integration,platform_integration,0.38345805631680485
+12519,https://github.com/streamlit/streamlit/issues/12519,Streamlit Image container width stretch issue,charts_media,charts_media,0.38773044043990895
+12524,https://github.com/streamlit/streamlit/issues/12524,Account Blocked Error 403 - Fair Use Limit Exceeded (GitHub: curious-sherlock),platform_integration,platform_integration,0.6411519916187137
+12525,https://github.com/streamlit/streamlit/issues/12525,St.login() fails with Authentik,platform_integration,platform_integration,0.6279625215411456
+12526,https://github.com/streamlit/streamlit/issues/12526,`st.number_input` focus not selecting/highlighting the value (since 1.49),input_widgets,input_widgets,0.7975100530154224
+12550,https://github.com/streamlit/streamlit/issues/12550,Unable to change the color of a selected cytoscape node in streamlit,platform_integration,text_status_theming,0.2627840229349331
+12554,https://github.com/streamlit/streamlit/issues/12554,st.tabs does not reset active tab after rerun/reset,layout_navigation,layout_navigation,0.7524408100713107
+12566,https://github.com/streamlit/streamlit/issues/12566,AppTest: Adding an element on rerun leads to KeyError in session_state,platform_integration,platform_integration,0.519041838443301
+12579,https://github.com/streamlit/streamlit/issues/12579,Separate maxUploadSize configuration for st.chat_input and st.file_uploader,input_widgets,input_widgets,0.728601976546709
+12581,https://github.com/streamlit/streamlit/issues/12581,Confusing comment in button_group_test.py for thumbs test,input_widgets,text_status_theming,0.28030959328149135
+12582,https://github.com/streamlit/streamlit/issues/12582,Control wrap behavior for horizontal `st.container`,layout_navigation,layout_navigation,0.4410497740704894
+12583,https://github.com/streamlit/streamlit/issues/12583,"Control wrap behavior for text (`st.markdown`, `st.text`, ...)",text_status_theming,text_status_theming,0.7750406648504874
+12585,https://github.com/streamlit/streamlit/issues/12585,Selectboxes return copies and not actual selection,input_widgets,input_widgets,0.47093685592127676
+12607,https://github.com/streamlit/streamlit/issues/12607,After File Upload the file stays in RAM,input_widgets,input_widgets,0.7240033537022531
+12640,https://github.com/streamlit/streamlit/issues/12640,Add color option to ProgressColumn in st.dataframe,data_display,data_display,0.4334719147417113
+12641,https://github.com/streamlit/streamlit/issues/12641,Can not add a 0 (zero) in number_input after the comma,input_widgets,input_widgets,0.546971459500137
+12644,https://github.com/streamlit/streamlit/issues/12644,Make `st.multiselect` not wrap the selected options / keep its height,input_widgets,input_widgets,0.7709868771029166
+12657,https://github.com/streamlit/streamlit/issues/12657,Top navigation makes `st.logo` shrink,charts_media,layout_navigation,0.8657832433567753
+12692,https://github.com/streamlit/streamlit/issues/12692,Add max_size parameter to each st.file_uploader to restrict file size before upload,input_widgets,input_widgets,0.7432977950244987
+12694,https://github.com/streamlit/streamlit/issues/12694,Support built-in color names for the `color` parameter of charts,charts_media,text_status_theming,0.5955336931596595
+12699,https://github.com/streamlit/streamlit/issues/12699,st.date_input: calendar UI not localized (month/day names remain English) and no locale parameter,input_widgets,input_widgets,0.8529314719466705
+12709,https://github.com/streamlit/streamlit/issues/12709,Connection error,platform_integration,runtime_state,0.603092189261048
+12716,https://github.com/streamlit/streamlit/issues/12716,Long dialog starts at the bottom,layout_navigation,layout_navigation,0.5924246916697364
+12731,https://github.com/streamlit/streamlit/issues/12731,`ValueError: Paths don't have the same drive`,runtime_state,platform_integration,0.679565832377671
+12740,https://github.com/streamlit/streamlit/issues/12740,session_state store list type data errors,runtime_state,input_widgets,0.391485068397117
+12743,https://github.com/streamlit/streamlit/issues/12743,Config option client.showErrorDetails doesn't properly parse string properties for deprecation warnings,platform_integration,platform_integration,0.4292840826765397
+12744,https://github.com/streamlit/streamlit/issues/12744,Double scrolling when `st.dataframe` height is > container height.,data_display,data_display,0.7846286191051786
+12745,https://github.com/streamlit/streamlit/issues/12745,`st.data_editor` infers datatype `int` but `float` is expected,data_display,data_display,0.9224953665949246
+12763,https://github.com/streamlit/streamlit/issues/12763,st.image auto addwidth:16px and when click one expand and close the window then it show the image in proper width,charts_media,charts_media,0.27329454454881086
+12792,https://github.com/streamlit/streamlit/issues/12792,"""Copy to Clipboard"" button not work in st.code widget",text_status_theming,text_status_theming,0.663206519667947
+12802,https://github.com/streamlit/streamlit/issues/12802,"On hover, the border for `st.segmented_control` changes color",input_widgets,input_widgets,0.45549023608624983
+12815,https://github.com/streamlit/streamlit/issues/12815,MultiselectColumn: inhomogeneous array shape error when adding new row to data editor with multiple columns,data_display,data_display,0.9762502595607289
+12821,https://github.com/streamlit/streamlit/issues/12821,Audio files in static serving on Community Cloud require prepending `/~/+`,platform_integration,platform_integration,0.48825276389653977
+12828,https://github.com/streamlit/streamlit/issues/12828,Display full precision of all decimals in st.dataframe() instead of default 4 decimal limit,data_display,data_display,0.9927895150773597
+12838,https://github.com/streamlit/streamlit/issues/12838,Running on Raspberry Pi 4b: illegal hardware instruction  streamlit hello,runtime_state,platform_integration,0.7073279317863769
+12842,https://github.com/streamlit/streamlit/issues/12842,"st.column_config.MultiselectColumn values are not saved when""data"" is empty in data_editor",data_display,data_display,0.9666507709616992
+12844,https://github.com/streamlit/streamlit/issues/12844,Prevent updates of disabled inputs in `AppTest`,platform_integration,platform_integration,0.7610474467819951
+12846,https://github.com/streamlit/streamlit/issues/12846,"Issue on st.dataframe width='stretch', TypeError: 'str' object cannot be interpreted as an integer",data_display,data_display,0.39267904460660896
+12852,https://github.com/streamlit/streamlit/issues/12852,"In dark mode, datetime selector icon in `st.data_editor` is also dark",data_display,data_display,0.6430834703604098
+12857,https://github.com/streamlit/streamlit/issues/12857,st.segmented control unnecessarily wraps,input_widgets,input_widgets,0.527658359542942
+12859,https://github.com/streamlit/streamlit/issues/12859,`st.expander` fails to display `st.pdf` when initialized in a collapsed state,charts_media,layout_navigation,0.3600457470264779
+12867,https://github.com/streamlit/streamlit/issues/12867,`st.text_area` height=10 is set to a larger height than height=30,input_widgets,input_widgets,0.5027597910174413
+12868,https://github.com/streamlit/streamlit/issues/12868,Incorrect error message for width,text_status_theming,input_widgets,0.36367142542787284
+12870,https://github.com/streamlit/streamlit/issues/12870,`st.exception` lacks responsiveness at small widths,text_status_theming,text_status_theming,0.27869089735564023
+12872,https://github.com/streamlit/streamlit/issues/12872,`st.color_picker` should have 40px minimum width,input_widgets,data_display,0.19061619903287516
+12878,https://github.com/streamlit/streamlit/issues/12878,Add `help` argument to `st.badge`,text_status_theming,text_status_theming,0.3356783845641813
+12886,https://github.com/streamlit/streamlit/issues/12886,"Number input, decimal numbers issue",input_widgets,input_widgets,0.5647751302484905
+12902,https://github.com/streamlit/streamlit/issues/12902,Streamlit Menu < > once collasped stay collasped due to cookie setting.  must delete cookie to get menu back.  repeats every time.,layout_navigation,platform_integration,0.21470262497627823
+12911,https://github.com/streamlit/streamlit/issues/12911,Drag & drop with st.file_uploader not working,input_widgets,input_widgets,0.7530935219939793
+12912,https://github.com/streamlit/streamlit/issues/12912,Show active values when disabled for st.segmented_control or st.pills,input_widgets,input_widgets,0.8044712320698341
+12913,https://github.com/streamlit/streamlit/issues/12913,Avoid converting arrow arrays to pandas and then back to arrow in `convert_anything_to_arrow_bytes`,platform_integration,data_display,0.4371582243804441
+12953,https://github.com/streamlit/streamlit/issues/12953,Turn `st.Page` into a proper class,layout_navigation,layout_navigation,0.47076437123478326
+12957,https://github.com/streamlit/streamlit/issues/12957,The configuration of config.toml is inconsistent with localhost and 0.0.0.0,platform_integration,text_status_theming,0.4812802547973585
+12958,https://github.com/streamlit/streamlit/issues/12958,Copy to clipboard button not visible in st.code,text_status_theming,text_status_theming,0.5159154485012578
+12972,https://github.com/streamlit/streamlit/issues/12972,Launch by module - redux!,platform_integration,platform_integration,0.6521435353206729
+12977,https://github.com/streamlit/streamlit/issues/12977,Add `st.iframe` command,platform_integration,platform_integration,0.62891284899878
+12980,https://github.com/streamlit/streamlit/issues/12980,Support real-time chart updates without rerunning the entire script,runtime_state,charts_media,0.4808844390612519
+13042,https://github.com/streamlit/streamlit/issues/13042,Template v2 `Component is already registered` warning,platform_integration,platform_integration,0.6400206619393515
+12986,https://github.com/streamlit/streamlit/issues/12986,"Markdown rendering empty triple-backtick code fence adds the string ""undefined""",text_status_theming,text_status_theming,0.5282460460177849
+13002,https://github.com/streamlit/streamlit/issues/13002,Add an option to fully disable sidebar rendering until authentication or page load is complete,layout_navigation,layout_navigation,0.7374203444586802
+13005,https://github.com/streamlit/streamlit/issues/13005,Integer/pixel size for `gap` parameter in `st.container` and `st.columns`,layout_navigation,input_widgets,0.2876977445029502
+13022,https://github.com/streamlit/streamlit/issues/13022,"cannot change the displayed values of number_input,slider, etc. by modifying value.",input_widgets,input_widgets,0.4169215508594208
+13057,https://github.com/streamlit/streamlit/issues/13057,Tooltips with full path on `st.json`,data_display,data_display,0.33354311814598026
+13062,https://github.com/streamlit/streamlit/issues/13062,Enable `show_time` in `st.spinner`,text_status_theming,text_status_theming,0.5607843387920418
+13069,https://github.com/streamlit/streamlit/issues/13069,Customize icon location for buttons,input_widgets,input_widgets,0.298689136542647
+13081,https://github.com/streamlit/streamlit/issues/13081,Keep the icon tab visible on the sidebar after collapse,layout_navigation,layout_navigation,0.8589698442468867
+13101,https://github.com/streamlit/streamlit/issues/13101,"""Error, missing provider for callback."" - phantom error log on st.logout()",platform_integration,platform_integration,0.6893760743876738
+13111,https://github.com/streamlit/streamlit/issues/13111,Streamlit Cloud: App randomly crashes with “Oh no. Error running app” after recent updates,platform_integration,platform_integration,0.59605386952667
+13148,https://github.com/streamlit/streamlit/issues/13148,Show column statistics in `st.dataframe`,data_display,data_display,0.8752061423264813
+13151,https://github.com/streamlit/streamlit/issues/13151,Improve area chart type in `st.metric`,data_display,charts_media,0.5843106427723369
+13154,https://github.com/streamlit/streamlit/issues/13154,Improve hovering performance on large `st.line_chart` elements,charts_media,charts_media,0.2620240473835835
+13155,https://github.com/streamlit/streamlit/issues/13155,Allow `link` in `st.logo` to link to one of the app pages,charts_media,layout_navigation,0.7156399150934382
+13161,https://github.com/streamlit/streamlit/issues/13161,St.container(horizontal=True) throws LayoutsMixin.container() unexpected keyword,layout_navigation,text_status_theming,0.2381611935059988
+13162,https://github.com/streamlit/streamlit/issues/13162,Inconsistent margin above the first checkbox/toggle inside a horizontal container inside a column,layout_navigation,input_widgets,0.39532191406750655
+13163,https://github.com/streamlit/streamlit/issues/13163,Support container keys in AppTest,platform_integration,platform_integration,0.4073506356782772
+13202,https://github.com/streamlit/streamlit/issues/13202,Add icon to st.dialog,layout_navigation,layout_navigation,0.65605441323518
+13224,https://github.com/streamlit/streamlit/issues/13224,"With `st.navigation(position=""top"")`, the navigation appears in both the top and sidebar.",layout_navigation,layout_navigation,0.5163953265944643
+13242,https://github.com/streamlit/streamlit/issues/13242,Add support for PyCapsule,data_display,data_display,0.6383395926691264
+13243,https://github.com/streamlit/streamlit/issues/13243,Support pre-defined formats in `format` parameter of `st.slider`,input_widgets,input_widgets,0.5933953566373708
+13247,https://github.com/streamlit/streamlit/issues/13247,Add animated text shimmer as markdown directive,text_status_theming,text_status_theming,0.6782280607514617
+13260,https://github.com/streamlit/streamlit/issues/13260,st.html() does not render HTML,text_status_theming,text_status_theming,0.34834826238367744
+13305,https://github.com/streamlit/streamlit/issues/13305,Data Editor Number column returns list when starting from None values,data_display,data_display,0.9864128860170825
+13317,https://github.com/streamlit/streamlit/issues/13317,Keep scroll position in `st.multiselect` when unselecting an item,input_widgets,input_widgets,0.8492849838329642
+13319,https://github.com/streamlit/streamlit/issues/13319,Error when adding rows to an empty `st.data_editor`,data_display,data_display,0.9911615069668921
+13344,https://github.com/streamlit/streamlit/issues/13344,Support rendering list of Pydantic models in st.dataframe,data_display,data_display,0.6285442948544029
+13385,https://github.com/streamlit/streamlit/issues/13385,Support icon in st.logo,charts_media,charts_media,0.3861071170768692
+13396,https://github.com/streamlit/streamlit/issues/13396,plotly_chart kwargs deprecation warning,charts_media,charts_media,0.837776157686533
+13397,https://github.com/streamlit/streamlit/issues/13397,AuthLib 1.6.6 Breaks st.login() SSO Flow,platform_integration,platform_integration,0.7609179204515619
+13410,https://github.com/streamlit/streamlit/issues/13410,Bug: Altair charts with VConcat and HConcat broken on st v1.42 onwards,charts_media,charts_media,0.9426054127361104
+13425,https://github.com/streamlit/streamlit/issues/13425,not able to login to streamlit.io to cloud it showing Huh. This isn’t supposed to happen. Please contact support.   Error: Your account has exceeded the fair-use limits and was blocked by the system.,platform_integration,platform_integration,0.5816269397884554
+13426,https://github.com/streamlit/streamlit/issues/13426,Nested lists in `st.html()` lose their indenting,text_status_theming,text_status_theming,0.6328844525293358
+13435,https://github.com/streamlit/streamlit/issues/13435,`st.selectbox` UI unexpectedly switches to first option,input_widgets,input_widgets,0.723816597659709
+13441,https://github.com/streamlit/streamlit/issues/13441,How to Right Justify st.chat_message?,text_status_theming,text_status_theming,0.5264776308879558
+13473,https://github.com/streamlit/streamlit/issues/13473,Issue with MIME type ('text/plain') when using local echarts.min.js in Streamlit,platform_integration,platform_integration,0.7799152359448145
+13476,https://github.com/streamlit/streamlit/issues/13476,Nimchand,platform_integration,platform_integration,0.24775681781842002
+13496,https://github.com/streamlit/streamlit/issues/13496,`embed_options=dark_theme` is not respected when `config.toml` defines any custom theme.,text_status_theming,platform_integration,0.8747649733989815
+13497,https://github.com/streamlit/streamlit/issues/13497,Add required* parameter in st.text_input,input_widgets,input_widgets,0.676408915899698
+13516,https://github.com/streamlit/streamlit/issues/13516,Option to not wrap st.segmented_control while displaying on a page,input_widgets,layout_navigation,0.48127738945750376
+13584,https://github.com/streamlit/streamlit/issues/13584,Bar Chart Fails with 'Invalid min/max y-axis configuration' When Column Values Are Uniform,data_display,charts_media,0.4887859255390623
+13601,https://github.com/streamlit/streamlit/issues/13601,"Extend `st.chat_input` to support embedded controls (buttons, dropdowns, toggles, etc.)",input_widgets,input_widgets,0.7501493735746997
+13633,https://github.com/streamlit/streamlit/issues/13633,`st.popover` with `st.date_input` opens the date input dropdown,layout_navigation,layout_navigation,0.5014513931530067
+13661,https://github.com/streamlit/streamlit/issues/13661,Support mixed navigation structures (standalone pages + grouped pages) in `st.navigation`,layout_navigation,layout_navigation,0.96648772603722
+13690,https://github.com/streamlit/streamlit/issues/13690,Add delta description for `st.metric`,data_display,data_display,0.3779073035801969
+13702,https://github.com/streamlit/streamlit/issues/13702,Toggles/expanders in `st.markdown` via `<details>` and `<summary>`,text_status_theming,text_status_theming,0.5304903444224381
+13853,https://github.com/streamlit/streamlit/issues/13853,Back button doesn't work with elements synced with query params,layout_navigation,layout_navigation,0.5957744048204171
+13874,https://github.com/streamlit/streamlit/issues/13874,Error using PDF viewer,charts_media,platform_integration,0.36325972800095147
+13913,https://github.com/streamlit/streamlit/issues/13913,Add anchors=False parameter to st.markdown(),text_status_theming,text_status_theming,0.8770594067385451
+13915,https://github.com/streamlit/streamlit/issues/13915,"Adding rows to data_editor and then clicking ""show/hide columns"" and then selecting ""(index)"" causes ""This error should never happen.  Please report this bug. No cell found for an added row: col=0; row=0""",data_display,data_display,0.9542377982706526
+13923,https://github.com/streamlit/streamlit/issues/13923,`st.write` should have an option to truncate overflowing text,text_status_theming,text_status_theming,0.5297508716148236
+13970,https://github.com/streamlit/streamlit/issues/13970,st.page_link does not render external StreamlitPage objects as external links,layout_navigation,layout_navigation,0.8073291935337563
+14155,https://github.com/streamlit/streamlit/issues/14155,PYTHONOPTIMIZE=2 results in a runtime error about missing docstrings.,platform_integration,platform_integration,0.7396715741688559
+14275,https://github.com/streamlit/streamlit/issues/14275,Date Input Choose a Date Range Functionality to be more flexible,input_widgets,input_widgets,0.891093474728751
+14297,https://github.com/streamlit/streamlit/issues/14297,Allow Images to be added to st.buttons,input_widgets,input_widgets,0.3114047867890371
+14320,https://github.com/streamlit/streamlit/issues/14320,`pd.dataframe` eye icon in toolbar not always visible,data_display,data_display,0.8549923763506971
+14321,https://github.com/streamlit/streamlit/issues/14321,st.data_editor : FutureWarning during insert,data_display,data_display,0.816361945105162
+14324,https://github.com/streamlit/streamlit/issues/14324,@st.cache_data crashes with NameError on Python 3.14 when annotations use TYPE_CHECKING imports (PEP 649),runtime_state,runtime_state,0.7515040577085019
+14350,https://github.com/streamlit/streamlit/issues/14350,Keep query params from `bind` when switching pages,layout_navigation,runtime_state,0.36948064250439383
+14413,https://github.com/streamlit/streamlit/issues/14413,Add a dropdown selector to `st.chat_input` similar to LLM chat interfaces,input_widgets,input_widgets,0.5247515829045024
+14454,https://github.com/streamlit/streamlit/issues/14454,"[Nightly] Programmatic dataframe selections don't recognize ""selection""",data_display,data_display,0.6855460265529366
+14460,https://github.com/streamlit/streamlit/issues/14460,[Nightly] Streaming Markdown completion displays `(streamdown:incomplete-link)`,text_status_theming,text_status_theming,0.5995681554299029
+14461,https://github.com/streamlit/streamlit/issues/14461,Chinese chemical formulas cannot be displayed correctly and will be parsed an extra time by Streamlit.,platform_integration,text_status_theming,0.26507904508363583
+14609,https://github.com/streamlit/streamlit/issues/14609,`st.dataframe` crashes with pandas 3 ArrowStringArray,data_display,data_display,0.9362071773684482
+14622,https://github.com/streamlit/streamlit/issues/14622,bug: @st.cache_data hash collision via fixed sampling seed and PIL P-mode palette omission,runtime_state,runtime_state,0.7624715438035103
+14704,https://github.com/streamlit/streamlit/issues/14704,Namespace package import (bioimageio.spec/bioimageio.core) fails to 'always rerun',runtime_state,platform_integration,0.42899150233824285
+14709,https://github.com/streamlit/streamlit/issues/14709,`st.switch_page` not working,layout_navigation,layout_navigation,0.7388006652679264
+14918,https://github.com/streamlit/streamlit/issues/14918,Option to enable/disable the select all option on `st.multiselect`,input_widgets,input_widgets,0.8402030739798853
+14925,https://github.com/streamlit/streamlit/issues/14925,"Allow customizing generic uncaught exception message when client.showErrorDetails=""none""",platform_integration,platform_integration,0.8528152730786607
+14943,https://github.com/streamlit/streamlit/issues/14943,Programmatically closed popovers reopen when interacting with another stateful popover,layout_navigation,layout_navigation,0.7142859220062394
+15005,https://github.com/streamlit/streamlit/issues/15005,`st.metric` treatment of delta=0,data_display,data_display,0.5332331581216626
+15129,https://github.com/streamlit/streamlit/issues/15129,Set and delete cookies,platform_integration,input_widgets,0.2705582576371229
+15216,https://github.com/streamlit/streamlit/issues/15216,st.button shortcut doesn't work with Ctrl+PageDown,input_widgets,text_status_theming,0.6200228128633432
+15326,https://github.com/streamlit/streamlit/issues/15326,runtime.txt completely ignored - forced Python 3.14.5 on Cloud,platform_integration,platform_integration,0.8915614395844433
+15411,https://github.com/streamlit/streamlit/issues/15411,Sidebar always expanded,layout_navigation,layout_navigation,0.5053681671457393
+15449,https://github.com/streamlit/streamlit/issues/15449,"Support `bind=""query-params""` in `st.expander` and `st.tabs`",layout_navigation,layout_navigation,0.9381868765957478
+15458,https://github.com/streamlit/streamlit/issues/15458,"""[feature] st.tabs state persistence and CSS key class #14332"" Breaks tab lazy loading",layout_navigation,layout_navigation,0.7992765178685861
+15637,https://github.com/streamlit/streamlit/issues/15637,pressing ESC clear the contents of multiselect,input_widgets,input_widgets,0.5613919499001332
+15816,https://github.com/streamlit/streamlit/issues/15816,Cached ForwardMsg MISS,runtime_state,runtime_state,0.6062241842524978
+15921,https://github.com/streamlit/streamlit/issues/15921,Keyboard focus indicator is moving twice on the upload a file control in windows.,input_widgets,input_widgets,0.5964219327386214
+15933,https://github.com/streamlit/streamlit/issues/15933,One-click skills install (in-app nudge) fails ~12% on Windows via the symlink → GitHub-download fallback,platform_integration,platform_integration,0.6025766629190903
+16003,https://github.com/streamlit/streamlit/issues/16003,st.selectbox fuzzy search only matches contiguous substrings since 1.59.0 (BaseWeb → react-aria migration),input_widgets,input_widgets,0.7380691418779973
+16004,https://github.com/streamlit/streamlit/issues/16004,st.selectbox Escape no longer clears the typed search query since 1.59.0 (stale query left in the input),input_widgets,input_widgets,0.673659398203384
+16005,https://github.com/streamlit/streamlit/issues/16005,Widgets in an st.popover opened inside an st.dialog are occluded by the dialog and unusable,layout_navigation,layout_navigation,0.8692188834014007
+16129,https://github.com/streamlit/streamlit/issues/16129,st.data_editor NumberColumn commits after first keystroke when a CJK IME (Japanese/Korean) is active — regression in 1.59.0+ (works in 1.58.0),data_display,data_display,0.7463430160596801
+16133,https://github.com/streamlit/streamlit/issues/16133,"After entering an option with the keyboard in a multiselect, the cursor is positioned at the beginning of the multiselect",input_widgets,input_widgets,0.8040589227329352
+16139,https://github.com/streamlit/streamlit/issues/16139,Timer.run() receives an extra positional argument with Sentry ThreadingIntegration and st.fragment(run_every),runtime_state,runtime_state,0.5815799180289765
+16354,https://github.com/streamlit/streamlit/issues/16354,Support 50 steps for font weight theming options,text_status_theming,input_widgets,0.29463567483071923
+16389,https://github.com/streamlit/streamlit/issues/16389,Make `st.table` use 14px font size,data_display,data_display,0.6779884340776217
+16398,https://github.com/streamlit/streamlit/issues/16398,Custom `secondaryBackgroundColor`/`backgroundColor` not applied to derived `codeBackgroundColor` and `dataframeHeaderBackgroundColor`,text_status_theming,text_status_theming,0.7731273030122192
+16657,https://github.com/streamlit/streamlit/issues/16657,Modernize Streamlit's default light and dark themes,text_status_theming,text_status_theming,0.5958361454742138
+16697,https://github.com/streamlit/streamlit/issues/16697,st.file_uploader hangs indefinitely on small files when sentry_sdk.init() runs in-process before Streamlit starts,input_widgets,platform_integration,0.3999613883662139
+16729,https://github.com/streamlit/streamlit/issues/16729,"Support inline tooltips in Markdown (hover text), e.g. via a `:tooltip[...]` directive",text_status_theming,text_status_theming,0.816916092282068
+16732,https://github.com/streamlit/streamlit/issues/16732,"`setTriggerValue` called during mount is dropped ~1 in 4 times when the component remounts, despite an explicit `key`",platform_integration,runtime_state,0.4205066713509145
+16841,https://github.com/streamlit/streamlit/issues/16841,"st.multiselect no longer inserts the first filtered option on Enter (works in 1.49.1, not in 1.62.0)",input_widgets,input_widgets,0.8652860428539131
+17119,https://github.com/streamlit/streamlit/issues/17119,Keyed persist_state=None remount can reset the UI while st.session_state[key] still holds the previous value,runtime_state,runtime_state,0.5099722506990206
+17126,https://github.com/streamlit/streamlit/issues/17126,`aria-expanded` on elements with no role: sidebar `<section>` and `st.date_input` field fail axe `aria-allowed-attr` (WCAG 4.1.2),input_widgets,layout_navigation,0.36552953417168377
+17612,https://github.com/streamlit/streamlit/issues/17612,"Parallel fragments can't write to outside containers, but docs and errors suggest workarounds that loop",runtime_state,runtime_state,0.791412454095374
+17840,https://github.com/streamlit/streamlit/issues/17840,Add `icon` parameter to `st.selectbox`,input_widgets,input_widgets,0.9662285303338434
+17888,https://github.com/streamlit/streamlit/issues/17888,Streamlit number formats for st.echarts_chart axis labels,charts_media,charts_media,0.475348066982538

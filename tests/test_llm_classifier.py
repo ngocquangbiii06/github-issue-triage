@@ -14,7 +14,7 @@ import llm_classifier as llm
 
 def prediction(**changes):
     return {
-        "area": config.AREAS[0], "form_type_guess": "bug",
+        "component": config.GROUP_NAMES[0], "form_type_guess": "bug",
         "confidence": 0.9, "reason": "Existing behavior fails.", **changes,
     }
 
@@ -83,14 +83,14 @@ def test_valid_output_and_strict_request(monkeypatch, tmp_path, issue, caplog):
     schema = schema_format["json_schema"]["schema"]
     assert schema["additionalProperties"] is False
     assert set(schema["required"]) == set(prediction())
-    assert schema["properties"]["area"]["enum"] == [*config.AREAS, "other"]
-    assert result["prompt_version"] == "area_v1"
+    assert schema["properties"]["component"]["enum"] == config.GROUP_NAMES
+    assert result["prompt_version"] == "component_v1"
     system = payload["messages"][0]["content"]
     assert result["prompt_hash"] == hashlib.sha256(system.encode()).hexdigest()
 
 
 @pytest.mark.parametrize("changes", [
-    {"area": "unknown"}, {"confidence": -0.1}, {"confidence": 1.1},
+    {"component": "unknown"}, {"component": "other"}, {"confidence": -0.1}, {"confidence": 1.1},
     {"confidence": True}, {"confidence": "0.9"}, {"confidence": float("nan")},
     {"confidence": float("inf")}, {"reason": "x" * 201},
     {"form_type_guess": "question"}, {"extra": "not permitted"},
@@ -100,7 +100,7 @@ def test_invalid_schema_retries_then_returns_error(monkeypatch, tmp_path, issue,
     result = classifier.classify(issue)
     assert result["status"] == "error"
     assert result["needs_human"] is True
-    assert result["area"] is None
+    assert result["component"] is None
     assert result["is_misfiled"] is None
     assert result["retries"] == 2
     assert post.call_count == 3
@@ -211,8 +211,11 @@ def test_input_is_bounded_and_excludes_labels(monkeypatch, tmp_path, issue):
 
 
 def test_clean_text_and_nullable_body(monkeypatch, tmp_path, issue):
-    classifier, post = client(monkeypatch, tmp_path, [success(), success()])
-    issue.update(text_clean="Clean issue content", body=None)
+    classifier, post = client(monkeypatch, tmp_path, [success(), success(), success()])
+    issue.update(text_component="Component issue content", text_clean="Clean issue content", body=None)
+    classifier.classify(issue)
+    assert post.call_args.kwargs["json"]["messages"][1]["content"] == "Component issue content"
+    issue["text_component"] = None
     classifier.classify(issue)
     assert post.call_args.kwargs["json"]["messages"][1]["content"] == "Clean issue content"
     issue.pop("text_clean")
@@ -222,16 +225,16 @@ def test_clean_text_and_nullable_body(monkeypatch, tmp_path, issue):
 
 
 def test_config_drives_schema_prompt_and_validation(monkeypatch, tmp_path, issue):
-    monkeypatch.setattr(config, "AREAS", ["area:temporary"])
-    monkeypatch.setattr(config, "AREA_DESCRIPTIONS", {"area:temporary": "Temporary subsystem."})
-    classifier, post = client(monkeypatch, tmp_path, [success(area="area:temporary")])
+    monkeypatch.setattr(config, "GROUP_NAMES", ["temporary"])
+    monkeypatch.setattr(config, "GROUP_DESCRIPTIONS", {"temporary": "Temporary subsystem."})
+    classifier, post = client(monkeypatch, tmp_path, [success(component="temporary")])
     result = classifier.classify(issue)
-    assert result["area"] == "area:temporary"
+    assert result["component"] == "temporary"
     payload = post.call_args.kwargs["json"]
-    assert payload["response_format"]["json_schema"]["schema"]["properties"]["area"]["enum"] == [
-        "area:temporary", "other"]
-    assert "area:temporary: Temporary subsystem." in payload["messages"][0]["content"]
-    assert "area:frontend" not in payload["messages"][0]["content"]
+    assert payload["response_format"]["json_schema"]["schema"]["properties"]["component"]["enum"] == [
+        "temporary"]
+    assert "temporary: Temporary subsystem." in payload["messages"][0]["content"]
+    assert "data_display" not in payload["messages"][0]["content"]
 
 
 def test_model_override_and_json_object_config(monkeypatch, tmp_path, issue):
@@ -277,10 +280,10 @@ def test_cache_invalidation(monkeypatch, tmp_path, issue, change):
     elif change == "text":
         issue["title"] = "Edited title"
     elif change == "description":
-        monkeypatch.setattr(config, "AREA_DESCRIPTIONS", {
-            **config.AREA_DESCRIPTIONS, config.AREAS[0]: "Changed description."})
+        monkeypatch.setattr(config, "GROUP_DESCRIPTIONS", {
+            **config.GROUP_DESCRIPTIONS, config.GROUP_NAMES[0]: "Changed description."})
     else:
-        prompt_path = tmp_path / "area_v2.md"
+        prompt_path = tmp_path / "component_v2.md"
         prompt_path.write_text(config.PROMPT_PATH.read_text(encoding="utf-8") + "\nNew guidance.", encoding="utf-8")
         options["prompt_path"] = prompt_path
     second = llm.LLMClassifier(cache_dir=tmp_path / "cache", **options).classify(issue)
@@ -331,7 +334,7 @@ def test_cache_schema_is_validated(monkeypatch, tmp_path, issue):
 
 def test_json_object_mode_still_validates_locally(monkeypatch, tmp_path, issue):
     monkeypatch.setattr(config, "RESPONSE_FORMAT", "json_object")
-    classifier, post = client(monkeypatch, tmp_path, [success(area="outside")] * 3)
+    classifier, post = client(monkeypatch, tmp_path, [success(component="outside")] * 3)
     assert classifier.classify(issue)["status"] == "error"
     assert post.call_count == 3
 
@@ -347,12 +350,12 @@ def test_malformed_api_envelope_retries(monkeypatch, tmp_path, issue, payload):
     assert result["calls"][0]["prompt_tokens"] is None
 
 
-def test_other_is_valid_and_default_cache_is_configured(monkeypatch, tmp_path, issue):
+def test_default_cache_is_configured(monkeypatch, tmp_path, issue):
     monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "default-cache")
-    post = Mock(return_value=success(area="other", confidence=1.0))
+    post = Mock(return_value=success(confidence=1.0))
     monkeypatch.setattr(llm.requests, "post", post)
     result = llm.LLMClassifier().classify(issue)
-    assert result["area"] == "other"
+    assert result["component"] == config.GROUP_NAMES[0]
     assert list((tmp_path / "default-cache").glob("*.json"))
 
 

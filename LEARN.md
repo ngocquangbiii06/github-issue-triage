@@ -80,3 +80,17 @@ Khóa gồm issue number, prompt hash và model; kiểm tra thêm hash nội dun
 
 **5. Khi nào cần người duyệt, và phát hiện gửi nhầm form ra sao?**
 Confidence dưới ngưỡng hoặc status error thì needs_human=True. So form_type_guess với template_label hoặc form gốc để suy ra is_misfiled; thiếu thông tin form thì trả None, không đoán là đúng hay sai.
+
+## Task 02 — Dataset component và các baseline
+
+**1. Vì sao lọc nhãn do bot gắn?**
+Bot của Streamlit có thể gắn nhãn theo gợi ý của LLM. Dùng những nhãn đó làm đáp án sẽ đo mức độ bắt chước LLM. Em kiểm tra event `labeled` cuối của nhãn hiện tại và thống kê riêng các nhãn chưa rõ nguồn gốc.
+
+**2. Vì sao định nghĩa taxonomy trước khi huấn luyện?**
+Chốt nhóm theo tên nhãn giúp giữ tiêu chí đánh giá ổn định. Nếu đổi nhóm sau khi xem điểm, điểm có thể tăng chỉ vì cách gộp lớp thuận lợi hơn.
+
+**3. Vì sao loại `multi` khỏi baseline component?**
+Mỗi dự đoán chỉ có một nhãn, trong khi issue `multi` có nhiều nhóm hợp lệ. Em vẫn đếm các issue này theo split để thấy phạm vi đánh giá.
+
+**4. Em chọn ngưỡng báo gửi nhầm form thế nào?**
+Trên dev, em dùng xác suất lớp đối diện với nhãn form từ dự đoán ngoài fold rồi chọn ngưỡng có F1 cao nhất. Em giữ cố định ngưỡng đó khi chấm test.

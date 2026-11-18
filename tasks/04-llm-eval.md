@@ -6,6 +6,8 @@
 - Classifier: `src/llm_classifier.py` (cache theo issue+prompt hash+model, ném `QuotaExhausted` khi hết quota ngày).
 - Quota Groq free tier có thể chỉ vài trăm lượt/ngày → mọi lần chạy phải **dừng an toàn và resume được** nhờ cache.
 
+- Hạn mức đo thật (PLAN.md): 1.000 request/ngày, **8.000 token/phút** mỗi model. → `llm_classifier` phải giãn nhịp chủ động: đọc `x-ratelimit-remaining-tokens` / `x-ratelimit-reset-tokens` (dạng "2.332s", "1m26.4s") và ngủ tới khi reset nếu token còn lại < ước tính call tiếp theo; 429 với retry-after ngắn → ngủ rồi thử lại (không tính vào số retry JSON).
+
 ## Yêu cầu
 1. `src/eval_llm.py --split dev --limit N [--prompt prompts/component_vX.md] [--model ...]`
    - Dev: lấy mẫu phân tầng theo component, seed cố định (cùng N → cùng tập issue).

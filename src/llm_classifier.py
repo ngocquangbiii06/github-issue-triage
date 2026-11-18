@@ -6,9 +6,10 @@ Usage from Python with src on the import path::
         "number": 123, "title": "...", "body": "...", "template_label": "bug",
     })
 
-text_clean is preferred when supplied. is_misfiled is None when the original
-form is unknown. Cache hits report zero new usage; calls describes only HTTP
-attempts made by this invocation. Only successful predictions are cached.
+Text is selected from text_component, text_clean, then title and body.
+is_misfiled is None when the original form is unknown. Cache hits report zero
+new usage; calls describes only HTTP attempts made by this invocation.
+Only successful predictions are cached.
 """
 from __future__ import annotations
 
@@ -45,12 +46,12 @@ def _schema() -> dict:
     return {
         "type": "object",
         "properties": {
-            "area": {"type": "string", "enum": [*config.AREAS, "other"]},
+            "component": {"type": "string", "enum": list(config.GROUP_NAMES)},
             "form_type_guess": {"type": "string", "enum": ["bug", "enhancement"]},
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "reason": {"type": "string", "maxLength": 200},
         },
-        "required": ["area", "form_type_guess", "confidence", "reason"],
+        "required": ["component", "form_type_guess", "confidence", "reason"],
         "additionalProperties": False,
     }
 
@@ -85,9 +86,9 @@ class LLMClassifier:
         self._validate_schema = fastjsonschema.compile(self.schema)
         self._schema_text = json.dumps(self.schema, ensure_ascii=False)
         self.prompt = path.read_text(encoding="utf-8").format(
-            areas=", ".join(config.AREAS),
-            area_descriptions="\n".join(
-                f"{area}: {config.AREA_DESCRIPTIONS[area]}" for area in config.AREAS),
+            components=", ".join(config.GROUP_NAMES),
+            component_descriptions="\n".join(
+                f"{group}: {config.GROUP_DESCRIPTIONS[group]}" for group in config.GROUP_NAMES),
             schema=self._schema_text,
         )
         self.prompt_hash = hashlib.sha256(self.prompt.encode()).hexdigest()
@@ -142,7 +143,7 @@ class LLMClassifier:
             original_type = {"bug_form": "bug", "feature_form": "enhancement"}.get(issue.get("form"))
         result = {
             "number": issue["number"], "status": "ok" if prediction else "error",
-            "area": None, "form_type_guess": None, "confidence": 0.0,
+            "component": None, "form_type_guess": None, "confidence": 0.0,
             "reason": "Classification failed; human review required.",
             **(prediction or {}),
             "is_misfiled": (prediction["form_type_guess"] != original_type
@@ -164,7 +165,9 @@ class LLMClassifier:
         number = issue.get("number")
         if type(number) is not int or number <= 0:
             raise ValueError("Issue number must be a positive integer.")
-        text = issue.get("text_clean")
+        text = issue.get("text_component")
+        if text is None:
+            text = issue.get("text_clean")
         if text is None:
             text = f"{issue.get('title') or ''}\n\n{issue.get('body') or ''}"
         text = text[:config.MAX_INPUT_CHARS]

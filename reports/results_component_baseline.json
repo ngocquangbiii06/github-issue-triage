@@ -1,0 +1,354 @@
+{
+  "labels": [
+    "data_display",
+    "charts_media",
+    "input_widgets",
+    "layout_navigation",
+    "text_status_theming",
+    "runtime_state",
+    "platform_integration"
+  ],
+  "n_dev": 1225,
+  "n_test": 257,
+  "class_counts": {
+    "dev": {
+      "data_display": 208,
+      "charts_media": 145,
+      "input_widgets": 284,
+      "layout_navigation": 184,
+      "text_status_theming": 119,
+      "runtime_state": 113,
+      "platform_integration": 172
+    },
+    "test": {
+      "data_display": 43,
+      "charts_media": 25,
+      "input_widgets": 63,
+      "layout_navigation": 36,
+      "text_status_theming": 35,
+      "runtime_state": 16,
+      "platform_integration": 39
+    }
+  },
+  "results": {
+    "majority": {
+      "dev_cv_macro_f1": 0.053772194231150025,
+      "latency_ms_per_issue": 0.0023112842063002783,
+      "test_macro_f1": 0.05625,
+      "test_accuracy": 0.245136186770428,
+      "per_class": {
+        "data_display": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 43
+        },
+        "charts_media": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 25
+        },
+        "input_widgets": {
+          "precision": 0.245136186770428,
+          "recall": 1.0,
+          "f1": 0.39375,
+          "support": 63
+        },
+        "layout_navigation": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 36
+        },
+        "text_status_theming": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 35
+        },
+        "runtime_state": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 16
+        },
+        "platform_integration": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 39
+        }
+      },
+      "confusion_matrix": [
+        [
+          0,
+          0,
+          43,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          25,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          63,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          36,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          35,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          39,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "tfidf": {
+      "params": {
+        "clf__C": 10
+      },
+      "dev_cv_macro_f1": 0.7982728410069343,
+      "latency_ms_per_issue": 0.4093560312262189,
+      "top_terms": {
+        "charts_media": [
+          "chart",
+          "plotly",
+          "altair",
+          "charts",
+          "map",
+          "st image",
+          "pydeck",
+          "st map",
+          "bokeh",
+          "image"
+        ],
+        "data_display": [
+          "dataframe",
+          "st dataframe",
+          "data_editor",
+          "column",
+          "table",
+          "column_config",
+          "st data_editor",
+          "df",
+          "st column_config",
+          "metric"
+        ],
+        "input_widgets": [
+          "multiselect",
+          "input",
+          "chat_input",
+          "file_uploader",
+          "date_input",
+          "selectbox",
+          "form",
+          "options",
+          "text_input",
+          "widget"
+        ],
+        "layout_navigation": [
+          "pages",
+          "page",
+          "dialog",
+          "sidebar",
+          "popover",
+          "tabs",
+          "navigation",
+          "tab",
+          "the sidebar",
+          "query_params"
+        ],
+        "platform_integration": [
+          "apptest",
+          "app",
+          "iframe",
+          "secrets",
+          "server",
+          "streamlit app",
+          "components",
+          "toml",
+          "config",
+          "testing"
+        ],
+        "runtime_state": [
+          "cache",
+          "rerun",
+          "fragment",
+          "cached",
+          "caching",
+          "def",
+          "session_state",
+          "cache_data",
+          "cache_resource",
+          "st session_state"
+        ],
+        "text_status_theming": [
+          "markdown",
+          "st code",
+          "st markdown",
+          "text",
+          "spinner",
+          "theme",
+          "toast",
+          "balloons",
+          "write_stream",
+          "st toast"
+        ]
+      },
+      "test_macro_f1": 0.770788293039041,
+      "test_accuracy": 0.8093385214007782,
+      "per_class": {
+        "data_display": {
+          "precision": 0.9285714285714286,
+          "recall": 0.9069767441860465,
+          "f1": 0.9176470588235294,
+          "support": 43
+        },
+        "charts_media": {
+          "precision": 0.8333333333333334,
+          "recall": 0.6,
+          "f1": 0.6976744186046512,
+          "support": 25
+        },
+        "input_widgets": {
+          "precision": 0.8235294117647058,
+          "recall": 0.8888888888888888,
+          "f1": 0.8549618320610687,
+          "support": 63
+        },
+        "layout_navigation": {
+          "precision": 0.8285714285714286,
+          "recall": 0.8055555555555556,
+          "f1": 0.8169014084507042,
+          "support": 36
+        },
+        "text_status_theming": {
+          "precision": 0.7209302325581395,
+          "recall": 0.8857142857142857,
+          "f1": 0.7948717948717948,
+          "support": 35
+        },
+        "runtime_state": {
+          "precision": 0.7,
+          "recall": 0.4375,
+          "f1": 0.5384615384615384,
+          "support": 16
+        },
+        "platform_integration": {
+          "precision": 0.7560975609756098,
+          "recall": 0.7948717948717948,
+          "f1": 0.775,
+          "support": 39
+        }
+      },
+      "confusion_matrix": [
+        [
+          39,
+          2,
+          0,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          1,
+          15,
+          3,
+          3,
+          1,
+          0,
+          2
+        ],
+        [
+          1,
+          0,
+          56,
+          2,
+          3,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          3,
+          29,
+          2,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          2,
+          1,
+          31,
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          2,
+          0,
+          1,
+          7,
+          5
+        ],
+        [
+          1,
+          0,
+          2,
+          0,
+          3,
+          2,
+          31
+        ]
+      ]
+    }
+  }
+}

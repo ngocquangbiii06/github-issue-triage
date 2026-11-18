@@ -1,0 +1,16 @@
+{
+  "cutoff": {
+    "created_at": "2025-07-08T11:45:39+00:00",
+    "number": 11883
+  },
+  "splits": {
+    "dev": {
+      "n_issues": 2400,
+      "n_with_component": 1333
+    },
+    "test": {
+      "n_issues": 600,
+      "n_with_component": 287
+    }
+  }
+}
