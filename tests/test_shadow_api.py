@@ -45,6 +45,10 @@ def api(db, tmp_path, monkeypatch, request):
     mode = getattr(request, "param", None)
     if mode in {"off", "llm_all"}:
         monkeypatch.setattr(import_module("shadow_config"), "SHADOW_LLM_POLICY", mode)
+    monkeypatch.setenv("PREDICTOR_TOKEN", "fixture-token" if mode == "token" else "")
+    prompt = tmp_path / "component_v2.md"
+    prompt.write_text("fixture prompt", encoding="utf-8")
+    monkeypatch.setattr(predictor.shadow_config, "SHADOW_PROMPT_PATH", prompt)
     path = tmp_path / "tfidf_component.joblib"
     if mode != "missing_model":
         path.touch()
@@ -119,6 +123,87 @@ def test_max_predict_limits_attempts_and_default_is_twenty(api):
     assert post_run(client, *(issue(n) for n in range(3, 25)))["n_predicted"] == 20
 
 
+@pytest.mark.parametrize("api", ["token"], indirect=True)
+def test_token_required_on_both_post_endpoints(api):
+    client, _, _ = api
+    for path, payload in (("/shadow/run", {"issues": [issue(1)]}),
+                          ("/shadow/ground_truth", {"issues": [issue(1)], "events": {"1": []}})):
+        assert client.post(path, json=payload).status_code == 401
+        assert client.post(path, json=payload, headers={"X-Predictor-Token": "wrong"}).status_code == 401
+        assert client.post(path, json=payload, headers={"X-Predictor-Token": "fixture-token"}).status_code == 200
+    assert client.get("/shadow/stats").status_code == 200
+
+
+def test_max_predict_is_capped_server_side(api, monkeypatch):
+    predictor = import_module("predictor_api")
+    monkeypatch.setattr(predictor.shadow_config, "SHADOW_MAX_PREDICT_CAP", 2, raising=False)
+    client, _, _ = api
+    assert post_run(client, issue(1), issue(2), issue(3), max_predict=10_000)["n_predicted"] == 2
+    assert post_run(client, issue(3), issue(4), issue(5))["n_predicted"] == 2
+
+
+@pytest.mark.parametrize("change", ["prompt", "model", "threshold", "policy", "tfidf"])
+def test_config_hash_changes_on_restart_and_reruns_predictions(api, monkeypatch, change):
+    client, classifier, _ = api
+    predictor = import_module("predictor_api")
+    settings = predictor.shadow_config
+    assert post_run(client, issue(1))["n_predicted"] == 1
+    assert post_run(client, issue(1))["n_predicted"] == 0
+    original = rows_for(shadow_store.predictions, "issue_number")[1]["config_hash"]
+
+    if change == "prompt":
+        settings.SHADOW_PROMPT_PATH.write_text("same path, new contents", encoding="utf-8")
+    elif change == "model":
+        monkeypatch.setattr(predictor.config, "DEFAULT_MODEL", "different-model")
+    elif change == "threshold":
+        monkeypatch.setattr(settings, "SHADOW_TFIDF_THRESHOLD", 0.55)
+    elif change == "policy":
+        monkeypatch.setattr(settings, "SHADOW_LLM_POLICY", "llm_all")
+    else:
+        predictor.TFIDF_MODEL_PATH.write_bytes(b"different model bytes")
+
+    with TestClient(predictor.app) as restarted:
+        assert post_run(restarted, issue(1))["n_predicted"] == 1
+        assert post_run(restarted, issue(1))["n_predicted"] == 0
+        row = rows_for(shadow_store.predictions, "model")[restarted.get("/health").json()["model"]]
+        assert len(row["config_hash"]) == 64
+        assert row["config_hash"] != original
+    assert classifier.return_value.classify.call_count == 2
+
+
+def test_misfiled_uses_body_and_ignores_bot_and_unknown_initial_events(api):
+    client, factory, _ = api
+    with_heading = issue(1, ("type:enhancement",), body="### Steps To Reproduce\nDetails")
+    without_form = issue(2, (), body=None)
+    assert post_run(client, with_heading, without_form)["n_predicted"] == 2
+    rows = rows_for(shadow_store.predictions, "issue_number")
+    assert rows[1]["form_label"] == "bug" and rows[1]["misfiled_pred"] is True
+    assert rows[2]["form_label"] is None and rows[2]["misfiled_pred"] is None
+    assert factory.return_value.classify.call_args_list[0].args[0]["template_label"] == "bug"
+
+    response = client.post("/shadow/ground_truth", json={
+        "issues": [with_heading, without_form],
+        "events": {"1": [label_event("type:bug", "app[bot]", "2026-11-01T00:00:01Z"),
+                         label_event("type:enhancement", "maintainer")],
+                   "2": [{**label_event("type:bug", "unused", "2026-11-01T00:00:01Z"), "actor": None}]},
+    })
+    assert response.json() == {"n_updated": 2}
+    assert all(row["misfiled"] is None and row["template_label"] is None
+               for row in rows_for(shadow_store.ground_truth, "issue_number").values())
+    stats = client.get("/shadow/stats").json()
+    assert stats["n_ground_truth_checked"] == 2
+    assert stats["n_scorable_component"] == stats["n_scorable_misfiled"] == 0
+
+
+def test_shadow_preserves_raw_proposal_when_llm_routes_to_human(api):
+    client, factory, _ = api
+    factory.return_value.classify.return_value = {**successful_prediction(), "needs_human": True}
+    assert post_run(client, issue(1))["n_predicted"] == 1
+    row = rows_for(shadow_store.predictions, "issue_number")[1]
+    assert row["component_pred"] == "charts_media"
+    assert row["final_component"] is None
+
+
 def test_hybrid_routes_by_threshold_and_measures_final_agreement(api):
     client, llm_factory, model_loader = api
     predict = model_loader.return_value.predict_proba
@@ -128,7 +213,8 @@ def test_hybrid_routes_by_threshold_and_measures_final_agreement(api):
     classify = llm_factory.return_value.classify
     classify.assert_called_once()
     assert classify.call_args.args[0]["number"] == 3
-    llm_factory.assert_called_once_with(prompt_path=import_module("shadow_config").SHADOW_PROMPT_PATH)
+    llm_factory.assert_called_once_with(prompt_path=import_module("shadow_config").SHADOW_PROMPT_PATH,
+                                       model=client.get("/health").json()["model"])
 
     rows = rows_for(shadow_store.predictions, "issue_number")
     assert [(rows[n]["route"], rows[n]["final_component"], rows[n]["misfiled_pred"]) for n in (1, 2, 3)] == [
@@ -302,7 +388,8 @@ def test_ground_truth_filters_latest_bot_labels_and_stats_measure_agreement(api)
 
     stats = client.get("/shadow/stats").json()
     assert stats["n_predicted_issues"] == 2
-    assert stats["n_with_ground_truth"] == 1
+    assert stats["n_ground_truth_checked"] == 1
+    assert stats["n_scorable_component"] == stats["n_scorable_misfiled"] == 1
     assert stats["component_agreement"] == {"n": 1, "rate": 1.0}
     assert stats["misfiled_agreement"] == {"n": 1, "rate": 1.0}
 
@@ -333,3 +420,12 @@ def test_report_reads_database_and_lists_recent_runs(db, tmp_path):
     assert "`tfidf_quota_fallback` (1)" in rendered
     assert "quota |" in rendered
     shadow_store.init_db().dispose()
+
+
+def test_shadow_report_stdout_does_not_write_file(db, tmp_path, capsys):
+    from shadow_report import main
+
+    path = tmp_path / "read-only" / "shadow_mode.md"
+    main(path, stdout=True)
+    assert capsys.readouterr().out.startswith("Shadow mode: 0 issue đã dự đoán")
+    assert not path.parent.exists()

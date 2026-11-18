@@ -149,6 +149,13 @@ _Chưa đo (thiếu reports/shadow_mode.md)._
 - The component taxonomy is project-defined and may differ from maintainers' routing decisions.
 - Groq's free-tier quota limits evaluation throughput.
 - Human-applied labels can still be missing or wrong.
+- Test class counts informed the choice of prediction task. Shadow mode is the prospective evaluation.
+- Labels reflect the fetch date. The dataset does not reconstruct labels at the split cutoff.
+- Re-fetching issues reuses cached label events, which can be stale.
+- TF-IDF tuning selects `C` on all dev issues, which can inflate out-of-fold scores. Ensemble thresholds were selected on dev issues that helped shape prompt v2.
+- Prompt instructions and routing high-confidence cases to TF-IDF first only mitigate prompt injection.
+- n8n reads the newest page and can miss issues during prolonged downtime.
+- n8n treats PostgreSQL 16 as a compatibility option.
 
 ## Measured vs. not measured
 
@@ -184,7 +191,13 @@ uv run python src/error_analysis.py
 uv run python src/make_readme_tables.py
 ```
 
-After collecting shadow predictions, generate the shadow report with `uv run python src/shadow_report.py` and refresh the README.
+After collecting shadow predictions, generate the shadow report from the database used by the predictor. For local SQLite, run `uv run python src/shadow_report.py`. For Docker Compose, run the following command from the host.
+
+```sh
+docker compose exec -T predictor python src/shadow_report.py --stdout > reports/shadow_mode.md
+```
+
+Then refresh the README.
 
 For an offline refresh of the available results and the README tests, run these commands.
 

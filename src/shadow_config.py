@@ -32,3 +32,6 @@ SHADOW_PROMPT_PATH = ROOT / (os.getenv("SHADOW_PROMPT_PATH") or "prompts/compone
 SHADOW_MAX_PREDICT = int(os.getenv("SHADOW_MAX_PREDICT") or "20")
 if SHADOW_MAX_PREDICT < 0:
     raise ValueError("SHADOW_MAX_PREDICT must be nonnegative")
+SHADOW_MAX_PREDICT_CAP = int(os.getenv("SHADOW_MAX_PREDICT_CAP") or "50")
+if SHADOW_MAX_PREDICT_CAP < 0:
+    raise ValueError("SHADOW_MAX_PREDICT_CAP must be nonnegative")

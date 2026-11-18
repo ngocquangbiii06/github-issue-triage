@@ -56,6 +56,7 @@ predictions = Table(
     Column("final_component", String),
     Column("tfidf_threshold", Float),
     Column("policy", String),
+    Column("config_hash", String),
     Column("latency_ms", Float),
     Column("prompt_tokens", Integer),
     Column("completion_tokens", Integer),
@@ -121,7 +122,7 @@ def init_db() -> Engine:
         metadata.create_all(connection)
         inspector = inspect(connection)
         for table, names in (
-            (predictions, ("route", "final_component", "tfidf_threshold", "policy")),
+            (predictions, ("route", "final_component", "tfidf_threshold", "policy", "config_hash")),
             (runs, ("n_quota_fallback",)),
         ):
             existing = {column["name"] for column in inspector.get_columns(table.name)}
@@ -176,13 +177,18 @@ def upsert_prediction(
     _upsert(predictions, key, {"status": status, **fields}, update_if)
 
 
-def has_ok_prediction(number: int, model: str, prompt_version: str) -> bool:
-    query = select(1).select_from(predictions).where(
+def has_ok_prediction(
+    number: int, model: str, prompt_version: str, config_hash: str | None = None
+) -> bool:
+    conditions = [
         predictions.c.issue_number == number,
         predictions.c.model == model,
         predictions.c.prompt_version == prompt_version,
         predictions.c.status == "ok",
-    )
+    ]
+    if config_hash is not None:
+        conditions.append(predictions.c.config_hash == config_hash)
+    query = select(1).select_from(predictions).where(*conditions)
     with _engine().connect() as connection:
         return connection.scalar(query) is not None
 
@@ -269,6 +275,8 @@ def stats() -> dict:
     agreement = (
         select(
             func.count(truth.issue_number.distinct()),
+            func.count(func.distinct(case((or_(component_eligible, final_component_eligible), truth.issue_number)))),
+            func.count(func.distinct(case((misfiled_eligible, truth.issue_number)))),
             func.count(case((component_eligible, 1))),
             func.count(case((and_(component_eligible, pred.component_pred == truth.component), 1))),
             func.count(case((final_component_eligible, 1))),
@@ -288,9 +296,17 @@ def stats() -> dict:
             select(func.count(pred.issue_number.distinct()), func.min(pred.fetched_at), func.max(pred.fetched_at))
             .where(pred.status == "ok")
         ).one()
-        n_ground_truth, component_n, component_match, final_n, final_match, misfiled_n, misfiled_match = (
-            connection.execute(agreement).one()
-        )
+        (
+            n_ground_truth,
+            n_scorable_component,
+            n_scorable_misfiled,
+            component_n,
+            component_match,
+            final_n,
+            final_match,
+            misfiled_n,
+            misfiled_match,
+        ) = connection.execute(agreement).one()
         n_runs = connection.scalar(select(func.count()).select_from(runs))
         route_counts = connection.execute(
             select(pred.route, func.count()).where(pred.route.is_not(None)).group_by(pred.route)
@@ -301,6 +317,9 @@ def stats() -> dict:
         "n_predictions": n_predictions,
         "n_predicted_issues": n_issues,
         "n_with_ground_truth": n_ground_truth,
+        "n_ground_truth_checked": n_ground_truth,
+        "n_scorable_component": n_scorable_component,
+        "n_scorable_misfiled": n_scorable_misfiled,
         "n_runs": n_runs,
         "n_skipped_quota": n_skipped_quota,
         "first_fetched_at": _as_utc(first).isoformat() if first is not None else None,

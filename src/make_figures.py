@@ -131,10 +131,16 @@ def plot_dev_prompt_runs(runs, baseline_f1, output):
 
 def _read_report(path):
     try:
-        report = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, PermissionError, ValueError):
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {}
-    return report if isinstance(report, dict) else {}
+    try:
+        report = json.loads(text)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise ValueError(f"Invalid JSON in {path.name}: {exc}") from exc
+    if not isinstance(report, dict):
+        raise ValueError(f"Expected JSON object in {path.name}.")
+    return report
 
 
 def main(root=None, *, dev_runs_dir=None):
@@ -161,9 +167,12 @@ def main(root=None, *, dev_runs_dir=None):
     if baseline.get("labels") and tfidf.get("confusion_matrix"):
         plot_confusion({**tfidf, "labels": baseline["labels"]}, "TF-IDF", output / "confusion_tfidf.png")
 
+    llm_figure = output / "confusion_llm.png"
     llm = _read_report(reports / "results_llm_test.json")
-    if llm.get("complete") is not False and llm.get("labels") and llm.get("confusion_matrix"):
-        plot_confusion(llm, "Groq LLM", output / "confusion_llm.png")
+    if llm.get("complete") is True and llm.get("labels") and llm.get("confusion_matrix"):
+        plot_confusion(llm, "Groq LLM", llm_figure)
+    elif llm_figure.is_file():
+        llm_figure.unlink()
 
     baseline_f1 = tfidf.get("dev_cv_macro_f1")
     if baseline_f1 is not None:
@@ -171,7 +180,7 @@ def main(root=None, *, dev_runs_dir=None):
         runs = []
         for path in sorted(runs_dir.glob("*.json")):
             run = _read_report(path)
-            if run.get("complete") is not False and run.get("prompt_version") and run.get("macro_f1") is not None:
+            if run.get("complete") is True and run.get("prompt_version") and run.get("macro_f1") is not None:
                 runs.append(run)
         if runs:
             plot_dev_prompt_runs(runs, baseline_f1, output / "dev_prompt_runs.png")

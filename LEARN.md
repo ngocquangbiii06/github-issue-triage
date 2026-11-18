@@ -174,3 +174,17 @@ Em dùng kết quả TF-IDF đã tính cho issue đó và cho những issue cầ
 **3. Em đo agreement cho chính sách lai như thế nào khi chỉ một số issue có nhãn người gắn?**
 
 Em so sánh `final_component` với nhãn người gắn trên các bản ghi dự đoán thành công có component hợp lệ ở cả hai phía. Em công bố cả tỷ lệ trùng nhãn và mẫu số `n` để người đọc biết phép đo dựa trên bao nhiêu bản ghi.
+
+## Task 09 — Sửa lỗi sau code review
+
+**1. Vì sao không được chọn lại ngưỡng ensemble khi đã có kết quả test, mà phải đọc từ `frozen_test_config.json`?**
+Nếu chạy lại bước chọn ngưỡng trên dev sau khi đã thấy test, hoặc để `--min-coverage` thay đổi theo kết quả test, ngưỡng sẽ bị điều chỉnh gián tiếp theo tập test (rò rỉ thông tin). Đọc policy chính và ngưỡng từ `frozen_test_config.json` đảm bảo tiêu chí chấm test được chốt cố định trước khi đánh giá.
+
+**2. Vì sao cần kiểm tra SHA-256 của dữ liệu, model, prompt, `llm_test_lock.json` và tính lại metric từ CSV trong `compare.py` / `error_analysis.py`?**
+Các file JSON tổng hợp và CSV dự đoán được ghi tách nhau; nếu thay một CSV dự đoán hoặc chỉnh lại dữ liệu/model/prompt giữa các lần chạy mà chỉ kiểm tra số dòng hoặc danh sách `number`, báo cáo vẫn chạy nhưng kết hợp số liệu từ hai cấu hình khác nhau. Kiểm tra SHA-256 theo `frozen_test_config.json` và đối chiếu metric tính lại từ CSV (sai lệch tối đa `1e-9`) giúp phát hiện lệch nguồn ngay trước khi xuất Markdown.
+
+**3. Phân tích độ nhạy theo nguồn nhãn (sensitivity analysis) kiểm tra điều gì?**
+Quy tắc mặc định giữ lại các nhãn `feature:*` có `actor` bị thiếu (`None`) vì không chứng minh được là bot. Tuy nhiên nhãn thiếu actor có thể là nhãn chưa rõ nguồn; sensitivity analysis chấm lại TF-IDF và LLM trên tập con test mà mọi nhãn `feature:*` hiện tại đều có event `labeled` cuối từ một actor xác nhận không phải bot, giúp kiểm tra xem kết quả mô hình có bị phụ thuộc vào các ca mơ hồ này không.
+
+**4. Trong shadow mode, `config_hash` và việc thống nhất `needs_human` giải quyết vấn đề gì?**
+Trước đây khóa dự đoán chỉ gồm `(issue_number, model, prompt_version)` nên đổi nội dung file prompt, policy, ngưỡng TF-IDF hay model TF-IDF vẫn tái sử dụng hàng `ok` cũ và trộn lẫn kết quả giữa các cấu hình; thêm `config_hash` vào bảng `predictions` và `has_ok_prediction` giúp tự động chạy lại khi cấu hình thay đổi. Đồng thời, thống nhất `needs_human=True` thành bỏ trống `final_component` (chỉ giữ đề xuất thô ở `component_pred`) và tách metric `raw` trong ensemble giúp định nghĩa coverage nhất quán giữa offline và shadow mode.

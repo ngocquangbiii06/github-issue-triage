@@ -6,7 +6,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from compare import REPORTS, load_component_results, markdown_table
+from compare import REPORTS, load_component_results, markdown_table, source_hashes
 
 
 def _plain_text(value: str) -> str:
@@ -26,7 +26,10 @@ def _confusion(matrix, labels, columns) -> str:
                           [(label, *row) for label, row in zip(labels, matrix)])
 
 
-def render_error_analysis(llm: dict, baseline: dict, pairs: list[tuple[dict, dict]]) -> str:
+def render_error_analysis(
+    llm: dict, baseline: dict, pairs: list[tuple[dict, dict]],
+    hashes: list[tuple[str, str]] | None = None,
+) -> str:
     llm_confusion = _confusion(llm["confusion_matrix"], llm["labels"], llm["confusion_columns"])
     tfidf_confusion = _confusion(baseline["results"]["tfidf"]["confusion_matrix"],
                                 baseline["labels"], baseline["labels"])
@@ -44,8 +47,12 @@ def render_error_analysis(llm: dict, baseline: dict, pairs: list[tuple[dict, dic
         llm_errors.append(row)
         if tfidf != truth:
             shared_errors.append(row)
+    source_section = ""
+    if hashes:
+        source_section = f"## Nguồn dữ liệu (sha256)\n\n{markdown_table(('Tệp nguồn', 'SHA-256'), hashes)}\n\n"
     return (
-        f"# Phân tích lỗi component\n\n## Ma trận nhầm lẫn LLM\n\n{llm_confusion}\n\n"
+        f"# Phân tích lỗi component\n\n{source_section}"
+        f"## Ma trận nhầm lẫn LLM\n\n{llm_confusion}\n\n"
         f"## Ma trận nhầm lẫn TF-IDF\n\n{tfidf_confusion}\n\n"
         f"## Các ca LLM sai\n\n{markdown_table(headers, llm_errors)}\n\n"
         f"## Cả hai mô hình cùng sai\n\n{markdown_table(headers, shared_errors)}\n\n"
@@ -56,7 +63,7 @@ def render_error_analysis(llm: dict, baseline: dict, pairs: list[tuple[dict, dic
 def main(reports_dir: Path = REPORTS) -> int:
     try:
         llm, baseline, pairs = load_component_results(reports_dir)
-        report = render_error_analysis(llm, baseline, pairs)
+        report = render_error_analysis(llm, baseline, pairs, hashes=source_hashes(reports_dir))
         (reports_dir / "error_analysis.md").write_text(report, encoding="utf-8")
     except (KeyError, ValueError, OSError) as exc:
         print(exc, file=sys.stderr)

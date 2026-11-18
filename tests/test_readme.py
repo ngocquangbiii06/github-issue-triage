@@ -1,6 +1,8 @@
 import json
 import re
 
+import pytest
+
 import make_readme_tables as tables
 from taxonomy import GROUP_NAMES
 
@@ -107,7 +109,7 @@ def test_missing_reports_and_invalid_fields(tmp_path):
     readme = tmp_path / "README.md"
     readme.write_text(TEMPLATE, encoding="utf-8")
     write_source(tmp_path, "reports/results_baseline.json", {"results": {"tfidf_full": []}})
-    write_source(tmp_path, "data/raw/fetch_meta.json", "{incomplete JSON")
+    write_source(tmp_path, "data/raw/fetch_meta.json", {})
     write_source(tmp_path, "reports/results_llm_test.json", {"complete": False, "test_macro_f1": 0.765})
 
     tables.main(tmp_path)
@@ -121,3 +123,12 @@ def test_missing_reports_and_invalid_fields(tmp_path):
     assert "_Chưa đo (thiếu reports/shadow_mode.md)._" in blocks["shadow"]
     assert "0.765" not in blocks["component_results"]
     assert "0.765" not in blocks["misfiled_results"]
+
+
+def test_corrupt_json_aborts_readme_refresh(tmp_path):
+    readme = tmp_path / "README.md"
+    readme.write_text(TEMPLATE, encoding="utf-8")
+    write_source(tmp_path, "reports/results_llm_test.json", "{incomplete JSON")
+    with pytest.raises(ValueError, match="results_llm_test.json"):
+        tables.main(tmp_path)
+    assert readme.read_text(encoding="utf-8") == TEMPLATE

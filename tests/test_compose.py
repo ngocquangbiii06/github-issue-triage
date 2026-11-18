@@ -20,6 +20,7 @@ def test_compose_services_and_configuration():
     assert services["n8n"]["environment"]["PREDICTOR_URL"] == "http://predictor:8000"
     for service in ("n8n", "predictor"):
         assert services[service]["depends_on"]["postgres"]["condition"] == "service_healthy"
+        assert services[service]["environment"]["PREDICTOR_TOKEN"] == "${PREDICTOR_TOKEN:-}"
 
 
 def test_compose_uses_secret_placeholders():
@@ -39,5 +40,5 @@ def test_compose_uses_secret_placeholders():
     assert "shadow:${POSTGRES_PASSWORD" in db_url
 
     example = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
-    for key in ("GROQ_API_KEY", "POSTGRES_PASSWORD", "N8N_ENCRYPTION_KEY", "DATABASE_URL"):
+    for key in ("GROQ_API_KEY", "POSTGRES_PASSWORD", "N8N_ENCRYPTION_KEY", "DATABASE_URL", "PREDICTOR_TOKEN"):
         assert f"{key}=" in example

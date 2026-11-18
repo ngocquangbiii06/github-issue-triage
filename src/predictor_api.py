@@ -1,5 +1,9 @@
 """Accept GitHub issue snapshots and store shadow predictions without writing to GitHub."""
 
+import hashlib
+import hmac
+import json
+import os
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -7,17 +11,26 @@ from threading import Lock
 from typing import Annotated
 
 import joblib
-from fastapi import FastAPI, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import AwareDatetime, BaseModel, Field, NonNegativeInt, PositiveInt
 
 import config
 import shadow_config
 import shadow_store
-from build_dataset import actor_is_bot, component_text, initial_type, last_label_actors, type_of
+from build_dataset import (
+    INIT_WINDOW_S,
+    TYPE_MAP,
+    actor_is_bot,
+    component_text,
+    detect_form,
+    last_label_actors,
+    type_of,
+)
 from llm_classifier import LLMClassifier, MissingAPIKey, QuotaExhausted
 from taxonomy import group_of
 
 TFIDF_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "tfidf_component.joblib"
+FORM_TO_TYPE = {"bug_form": "bug", "feature_form": "enhancement"}
 
 
 class GitHubLabel(BaseModel):
@@ -64,6 +77,30 @@ class GroundTruthPayload(BaseModel):
     events: dict[PositiveInt, list[GitHubEvent]]
 
 
+def _require_token(request: Request) -> None:
+    expected = os.getenv("PREDICTOR_TOKEN") or ""
+    if not expected:
+        return
+    provided = request.headers.get("X-Predictor-Token") or ""
+    if not hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")):
+        raise HTTPException(status_code=401, detail="Invalid or missing predictor token")
+
+
+def _compute_config_hash(
+    prompt_path: Path, model: str, policy: str, tfidf_threshold: float, tfidf_path: Path
+) -> str:
+    prompt_sha = hashlib.sha256(prompt_path.read_bytes()).hexdigest() if prompt_path.is_file() else ""
+    tfidf_sha = hashlib.sha256(tfidf_path.read_bytes()).hexdigest() if tfidf_path.is_file() else ""
+    payload = json.dumps({
+        "prompt_sha256": prompt_sha,
+        "model": model,
+        "policy": policy,
+        "tfidf_threshold": tfidf_threshold,
+        "tfidf_sha256": tfidf_sha,
+    }, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.db = shadow_store.init_db().url.get_backend_name()
@@ -72,6 +109,13 @@ async def lifespan(app: FastAPI):
     app.state.prompt_version = app.state.prompt_path.stem
     app.state.policy = shadow_config.SHADOW_LLM_POLICY
     app.state.tfidf_threshold = shadow_config.SHADOW_TFIDF_THRESHOLD
+    app.state.config_hash = _compute_config_hash(
+        app.state.prompt_path,
+        app.state.model,
+        app.state.policy,
+        app.state.tfidf_threshold,
+        TFIDF_MODEL_PATH,
+    )
     app.state.classifier = None
     app.state.run_lock = Lock()
     app.state.tfidf = joblib.load(TFIDF_MODEL_PATH) if TFIDF_MODEL_PATH.is_file() else None
@@ -86,7 +130,8 @@ def health(request: Request) -> dict:
     state = request.app.state
     return {"status": "ok", "model": state.model, "prompt_version": state.prompt_version,
             "tfidf_loaded": state.tfidf is not None, "db": state.db,
-            "policy": state.policy, "tfidf_threshold": state.tfidf_threshold}
+            "policy": state.policy, "tfidf_threshold": state.tfidf_threshold,
+            "config_hash": state.config_hash}
 
 
 def _tfidf_prediction(model, text: str) -> tuple[str | None, float | None]:
@@ -97,10 +142,15 @@ def _tfidf_prediction(model, text: str) -> tuple[str | None, float | None]:
     return str(model.classes_[best]), float(probabilities[best])
 
 
+def _template_label_for_prediction(issue: GitHubIssue) -> str | None:
+    form = detect_form(issue.body or "")
+    return FORM_TO_TYPE.get(form) or type_of(issue.label_names)
+
+
 def _classify(state, issue: GitHubIssue, template_label: str | None, text: str) -> dict:
     try:
         if state.classifier is None:
-            state.classifier = LLMClassifier(prompt_path=state.prompt_path)
+            state.classifier = LLMClassifier(prompt_path=state.prompt_path, model=state.model)
         return state.classifier.classify({
             "number": issue.number, "title": issue.title, "body": issue.body,
             "template_label": template_label, "text_component": text,
@@ -114,20 +164,23 @@ def _save_prediction(
     route: str, tfidf_component: str | None, tfidf_proba: float | None,
 ) -> None:
     component = result.get("component")
+    final_component = None if (route == "llm" and result.get("needs_human")) else component
+    misfiled_pred = result.get("is_misfiled") if (route == "llm" and template_label is not None) else None
     shadow_store.upsert_prediction(
         issue.number, state.model, state.prompt_version,
         status=result["status"], created_at=issue.created_at, fetched_at=fetched_at,
         title=issue.title, url=issue.html_url, form_label=template_label,
-        route=route, final_component=component, tfidf_threshold=state.tfidf_threshold, policy=state.policy,
+        route=route, final_component=final_component, tfidf_threshold=state.tfidf_threshold,
+        policy=state.policy, config_hash=state.config_hash,
         component_pred=component if route == "llm" else None, form_type_guess=result.get("form_type_guess"),
-        misfiled_pred=result.get("is_misfiled"), confidence=result.get("confidence"),
+        misfiled_pred=misfiled_pred, confidence=result.get("confidence"),
         needs_human=result.get("needs_human"), tfidf_component=tfidf_component, tfidf_proba=tfidf_proba,
         latency_ms=result.get("latency_ms"), prompt_tokens=result.get("prompt_tokens"),
         completion_tokens=result.get("completion_tokens"), raw_json=result,
     )
 
 
-@app.post("/shadow/run")
+@app.post("/shadow/run", dependencies=[Depends(_require_token)])
 def shadow_run(payload: RunPayload, request: Request) -> dict:
     state = request.app.state
     fetched_at = datetime.now(UTC)
@@ -148,12 +201,17 @@ def _run_predictions(state, payload: RunPayload, fetched_at: datetime) -> dict:
         for issue in payload.issues:
             if not issue.is_pr:
                 unique_issues.setdefault(issue.number, issue)
-        candidates = [issue for issue in unique_issues.values()
-                      if not shadow_store.has_ok_prediction(issue.number, state.model, state.prompt_version)]
+        candidates = [
+            issue for issue in unique_issues.values()
+            if not shadow_store.has_ok_prediction(
+                issue.number, state.model, state.prompt_version, config_hash=state.config_hash,
+            )
+        ]
         counts["n_new"] = len(candidates)
-        for issue in candidates[:payload.max_predict]:
-            # A newly opened issue carries its form label. On older issues it may have been edited.
-            template_label = type_of(issue.label_names)
+        limit = min(payload.max_predict, shadow_config.SHADOW_MAX_PREDICT_CAP)
+        for issue in candidates[:limit]:
+            # Prefer form headings in the body; fall back to current type labels when no form heading matches.
+            template_label = _template_label_for_prediction(issue)
             text = component_text(issue.title, issue.body)
             tfidf_component, tfidf_proba = _tfidf_prediction(state.tfidf, text)
             use_llm = state.policy == "llm_all" or (
@@ -211,7 +269,26 @@ def _labeled_events(events: list[GitHubEvent]) -> list[dict]:
     return labeled
 
 
-@app.post("/shadow/ground_truth")
+def _initial_nonbot_type(created_at: datetime | None, events: list[dict]) -> str | None:
+    if created_at is None:
+        return None
+    t0 = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+    init = set()
+    for event in events:
+        if event["event"] != "labeled" or event["label"] not in TYPE_MAP:
+            continue
+        actor = event.get("actor")
+        if not actor or actor_is_bot(actor):
+            continue
+        event_at = datetime.fromisoformat(event["created_at"])
+        if event_at.tzinfo is None:
+            event_at = event_at.replace(tzinfo=UTC)
+        if (event_at - t0).total_seconds() < INIT_WINDOW_S:
+            init.add(event["label"])
+    return type_of(init)
+
+
+@app.post("/shadow/ground_truth", dependencies=[Depends(_require_token)])
 def update_ground_truth(payload: GroundTruthPayload) -> dict:
     updated = set()
     for issue in payload.issues:
@@ -222,7 +299,7 @@ def update_ground_truth(payload: GroundTruthPayload) -> dict:
         nonbot_labels = [label for label in issue.label_names if not actor_is_bot(actors.get(label))]
         features = [label for label in nonbot_labels if label.startswith("feature:")]
         type_label = type_of(nonbot_labels)
-        template_label = initial_type({"created_at": issue.created_at}, events) if issue.created_at else None
+        template_label = _initial_nonbot_type(issue.created_at, events)
         shadow_store.upsert_ground_truth(
             issue.number, human_feature_labels=features, component=group_of(features),
             type_label=type_label, template_label=template_label, state=issue.state,

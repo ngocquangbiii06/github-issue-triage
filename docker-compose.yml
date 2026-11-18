@@ -28,6 +28,7 @@ services:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env}
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
       PREDICTOR_URL: http://predictor:8000
+      PREDICTOR_TOKEN: ${PREDICTOR_TOKEN:-}
     ports:
       - "127.0.0.1:5678:5678"
     volumes:
@@ -46,6 +47,7 @@ services:
       SHADOW_LLM_POLICY: ${SHADOW_LLM_POLICY:-hybrid}
       SHADOW_PROMPT_PATH: ${SHADOW_PROMPT_PATH:-prompts/component_v2.md}
       SHADOW_MAX_PREDICT: ${SHADOW_MAX_PREDICT:-20}
+      PREDICTOR_TOKEN: ${PREDICTOR_TOKEN:-}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:

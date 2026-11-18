@@ -30,9 +30,10 @@
         240,
         0
       ],
+      "onError": "continueRegularOutput",
       "parameters": {
         "method": "GET",
-        "url": "https://api.github.com/repos/streamlit/streamlit/issues?state=all&sort=created&direction=desc&per_page=50",
+        "url": "https://api.github.com/repos/streamlit/streamlit/issues?state=all&sort=created&direction=desc&per_page=100",
         "authentication": "none",
         "options": {
           "redirect": {
@@ -61,6 +62,15 @@
       "parameters": {
         "method": "POST",
         "url": "={{ ($env.PREDICTOR_URL || 'http://localhost:8000') + '/shadow/run' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Predictor-Token",
+              "value": "={{ $env.PREDICTOR_TOKEN || '' }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { issues: $json.body, max_predict: 20 } }}",
@@ -100,6 +110,15 @@
       "parameters": {
         "method": "GET",
         "url": "={{ ($env.PREDICTOR_URL || 'http://localhost:8000') + '/shadow/pending_ground_truth?limit=20' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Predictor-Token",
+              "value": "={{ $env.PREDICTOR_TOKEN || '' }}"
+            }
+          ]
+        },
         "options": {}
       }
     },
@@ -142,6 +161,7 @@
         960,
         400
       ],
+      "onError": "continueRegularOutput",
       "parameters": {
         "method": "GET",
         "url": "={{ 'https://api.github.com/repos/streamlit/streamlit/issues/' + $json.issue_number }}",
@@ -169,6 +189,7 @@
         1200,
         400
       ],
+      "onError": "continueRegularOutput",
       "parameters": {
         "method": "GET",
         "url": "={{ 'https://api.github.com/repos/streamlit/streamlit/issues/' + $json.number + '/events?per_page=100' }}",
@@ -222,6 +243,15 @@
       "parameters": {
         "method": "POST",
         "url": "={{ ($env.PREDICTOR_URL || 'http://localhost:8000') + '/shadow/ground_truth' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Predictor-Token",
+              "value": "={{ $env.PREDICTOR_TOKEN || '' }}"
+            }
+          ]
+        },
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ $json }}",

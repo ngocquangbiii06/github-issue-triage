@@ -15,6 +15,7 @@ def test_workflow_github_access_is_readonly():
     for node in github_requests:
         assert node["type"] == "n8n-nodes-base.httpRequest"
         assert node["parameters"]["method"] == "GET"
+        assert node["onError"] == "continueRegularOutput"
         assert node["parameters"]["genericAuthType"] == "httpHeaderAuth"
         assert "httpHeaderAuth" in node["credentials"]
     assert not any("github" in node["type"].lower() for node in nodes)
@@ -53,6 +54,10 @@ def test_workflow_connects_both_schedules_to_predictor():
         assert request["parameters"]["method"] == method
         assert "$env.PREDICTOR_URL" in request["parameters"]["url"]
         assert "http://localhost:8000" in request["parameters"]["url"]
+        assert request["parameters"]["sendHeaders"] is True
+        assert {"name": "X-Predictor-Token", "value": "={{ $env.PREDICTOR_TOKEN || '' }}"} in (
+            request["parameters"]["headerParameters"]["parameters"]
+        )
 
 
 def test_noauth_workflow_is_readonly_and_has_no_credentials():
@@ -63,6 +68,11 @@ def test_noauth_workflow_is_readonly_and_has_no_credentials():
     assert len(github_requests) == 3
     for node in github_requests:
         assert node["parameters"]["method"] == "GET"
+        assert node["onError"] == "continueRegularOutput"
         assert node["parameters"]["authentication"] == "none"
+    for path in (WORKFLOW, path):
+        recent, = [node for node in json.loads(path.read_text(encoding="utf-8"))["nodes"]
+                   if node["name"] == "Read recent issues"]
+        assert "per_page=100" in recent["parameters"]["url"]
     assert not any("credentials" in node for node in nodes)
     assert not re.search(r"(?:ghp_|gho_|github_pat_|gsk_)[A-Za-z0-9_]+", source)

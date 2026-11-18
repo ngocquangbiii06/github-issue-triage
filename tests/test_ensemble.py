@@ -21,8 +21,10 @@ def test_abstention_counts_as_wrong_in_full_cohort():
     }
 
 
-def test_report_uses_dev_thresholds_on_test_and_joins_by_issue(tmp_path, capsys):
-    from ensemble import main
+def test_report_uses_frozen_thresholds_on_test_and_joins_by_issue(tmp_path, capsys, monkeypatch):
+    import ensemble
+
+    main = ensemble.main
 
     a, b = GROUP_NAMES[:2]
     dev_llm = tmp_path / "prompt-dev.csv"
@@ -54,13 +56,43 @@ def test_report_uses_dev_thresholds_on_test_and_joins_by_issue(tmp_path, capsys)
         "number": [10, 11], "component": [a, b], "pred": [a, b],
         f"proba_{a}": [0.50, 0.1], f"proba_{b}": [0.50, 0.90],
     }).to_csv(tmp_path / "component_baseline_test_predictions.csv", index=False)
+    (tmp_path / "frozen_test_config.json").write_text(json.dumps({"ensemble": {
+        "primary_policy": "tfidf_threshold", "threshold": 0.50,
+        "secondary_policies": {"tfidf_threshold_or_human": 0.85, "agree_or_human": None},
+    }}))
+
+    def unexpected_selection(*args, **kwargs):
+        pytest.fail("Test mode must not select a threshold")
+
+    monkeypatch.setattr(ensemble, "select_threshold", unexpected_selection)
     assert main(args, reports_dir=tmp_path) == 0
     report = json.loads(path.read_text())
     assert report["dev"] == dev
-    assert report["test"]["tfidf_threshold"]["threshold"] == 0.55
-    assert report["test"]["tfidf_threshold"]["accuracy_auto"] == 0.5
+    assert report["test_primary_policy"] == "tfidf_threshold"
+    assert report["test"]["tfidf_threshold"]["threshold"] == 0.50
+    assert report["test"]["tfidf_threshold"]["accuracy_auto"] == 1.0
+    assert report["test"]["tfidf_threshold_or_human"]["threshold"] == 0.85
     assert report["test"]["tfidf_threshold_or_human"]["coverage"] == 0.5
     assert "| agree_or_human |" in capsys.readouterr().out
+
+
+def test_llm_policies_honor_needs_human_and_report_raw_scores(tmp_path):
+    from ensemble import evaluate_policies, load_predictions
+
+    a, b = GROUP_NAMES[:2]
+    llm_path, tfidf_path = tmp_path / "llm.csv", tmp_path / "tfidf.csv"
+    pd.DataFrame({"number": [1, 2], "component": [a, b], "llm_component": [a, b],
+                  "needs_human": [True, False]}).to_csv(llm_path, index=False)
+    pd.DataFrame({"number": [1, 2], "component": [a, b], "pred": [a, b],
+                  f"proba_{a}": [0.4, 0.2], f"proba_{b}": [0.6, 0.8]}).to_csv(tfidf_path, index=False)
+    rows = load_predictions(llm_path, tfidf_path, require_same_issues=True)
+    results = evaluate_policies(rows, {"tfidf_threshold": 0.5, "tfidf_threshold_or_human": 0.5})
+
+    for policy in ("llm_only", "agree_or_human", "tfidf_threshold"):
+        assert results[policy]["coverage"] == 0.5
+        assert results[policy]["raw"]["coverage"] == 1.0
+    assert results["tfidf_only"]["coverage"] == 1.0
+    assert evaluate_policies(rows, {"tfidf_threshold": 0.3})["tfidf_threshold"]["coverage"] == 1.0
 
 
 def test_threshold_selection_enforces_minimum_dev_coverage():

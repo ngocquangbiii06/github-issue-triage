@@ -44,9 +44,17 @@ def _read_text(path):
 def _read_json(path):
     try:
         text = _read_text(path)
-        return None if text is None else _mapping(json.loads(text))
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return {}
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"Invalid UTF-8 in {path.name}: {exc}") from exc
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in {path.name}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in {path.name}.")
+    return data
 
 
 def _missing(path):
@@ -126,7 +134,7 @@ def render_type_finding(data):
 def _llm_status(llm):
     if llm is None:
         return _missing(LLM)
-    if llm.get("complete") is False:
+    if llm.get("complete") is not True:
         return "_Chưa đo (kết quả test LLM chưa hoàn tất)._"
     return ""
 
@@ -216,11 +224,14 @@ def render_shadow(data):
     return f"{link}\n\n{count[0]}" if count else link
 
 
-def render_figures(root):
+def render_figures(root, llm=None):
+    if llm is None:
+        llm = _read_json(root / LLM)
+    llm_complete = isinstance(llm, dict) and llm.get("complete") is True
     return "\n\n".join(
         f"![{alt}](reports/figures/{name})"
         for name, alt in FIGURES.items()
-        if (root / "reports/figures" / name).is_file()
+        if (name != "confusion_llm.png" or llm_complete) and (root / "reports/figures" / name).is_file()
     )
 
 
@@ -234,7 +245,7 @@ def main(root=None):
         "taxonomy": render_taxonomy(GROUP_DESCRIPTIONS),
         "component_results": render_component_results({"baseline": _read_json(root / COMPONENT), "llm": llm}),
         "misfiled_results": render_misfiled_results({"baseline": _read_json(root / MISFILED), "llm": llm}),
-        "figures": render_figures(root),
+        "figures": render_figures(root, llm),
         "shadow": render_shadow({"report": _read_text(root / SHADOW)}),
     }
     readme = root / "README.md"

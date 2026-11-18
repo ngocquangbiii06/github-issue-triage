@@ -82,7 +82,6 @@ def test_main_uses_report_formats_and_skips_dev_checkpoints(tmp_path, monkeypatc
     runs_dir = tmp_path / "snapshot" if use_snapshot else live_runs
     write_json(runs_dir / "finished.json", finished)
     write_json(runs_dir / "checkpoint.json", {**finished, "complete": False, "macro_f1": 0.4})
-    (runs_dir / "unreadable.json").write_text("{", encoding="utf-8")
     if use_snapshot:
         write_json(live_runs / "ignored.json", {**finished, "macro_f1": 0.9})
 
@@ -115,3 +114,28 @@ def test_readme_figure_block_embeds_only_existing_images(tmp_path):
     assert block.count("![") == 1
     assert "confusion_llm.png" not in block
     assert "unrelated.png" not in block
+
+
+@pytest.mark.parametrize("metadata", [{"complete": False}, {}, {"complete": 1}])
+def test_incomplete_llm_figures_are_not_embedded_and_are_removed(tmp_path, metadata):
+    readme = tmp_path / "README.md"
+    readme.write_text("<!-- AUTO:figures -->\n<!-- /AUTO:figures -->\n", encoding="utf-8")
+    path = tmp_path / "reports/figures/confusion_llm.png"
+    path.parent.mkdir(parents=True)
+    Image.new("RGB", (1, 1)).save(path)
+    write_json(tmp_path / "reports/results_llm_test.json", {
+        **metadata, "labels": ["data_display"], "confusion_matrix": [[1]],
+    })
+
+    tables.main(tmp_path)
+    assert "confusion_llm.png" not in readme.read_text(encoding="utf-8")
+    figures.main(tmp_path)
+    assert not path.exists()
+
+
+def test_corrupt_report_aborts_figure_generation(tmp_path):
+    path = tmp_path / "reports/results_llm_test.json"
+    path.parent.mkdir()
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(ValueError, match=path.name):
+        figures.main(tmp_path)
