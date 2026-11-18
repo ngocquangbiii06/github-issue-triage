@@ -1,0 +1,13 @@
+.env
+*.env
+.git/
+.venv/
+data/
+logs/
+reports/
+models/
+n8n_data/
+pg_data/
+.test-tmp/
+.pytest_cache/
+tests/

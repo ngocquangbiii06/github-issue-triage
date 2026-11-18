@@ -31,7 +31,9 @@ def test_compose_uses_secret_placeholders():
         ("predictor", "GROQ_API_KEY", "GROQ_API_KEY"),
     ):
         value = services[service]["environment"][key]
-        assert re.fullmatch(r"\$\{" + variable + r"(?::\?[^}]+)?\}", value)
+        # GROQ_API_KEY may be empty: SHADOW_LLM_POLICY=off runs TF-IDF only.
+        optional = r"|:-" if variable == "GROQ_API_KEY" else ""
+        assert re.fullmatch(r"\$\{" + variable + r"(?::\?[^}]+" + optional + r")?\}", value)
     db_url = services["predictor"]["environment"]["DATABASE_URL"]
     assert "@postgres:5432/" in db_url
     assert "shadow:${POSTGRES_PASSWORD" in db_url

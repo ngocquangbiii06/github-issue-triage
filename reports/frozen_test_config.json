@@ -1,0 +1,48 @@
+{
+  "frozen_at": "2026-11-18T05:58:15.491206+00:00",
+  "note": "Frozen before any test metric was inspected. Test results must be produced with exactly this configuration.",
+  "llm": {
+    "prompt_path": "prompts/component_v2.md",
+    "prompt_file_sha256": "56e1ad3cad9338a01624a1b673ad0dd2f9d502605058601750171358b87af0db",
+    "rendered_prompt_hash": "ae4dfa7f113a2701d3fbde477e98c3834cb769d6519fbf4b100711807e76f8c5",
+    "model": "openai/gpt-oss-20b",
+    "reasoning_effort": "low",
+    "max_input_chars": 1500,
+    "max_completion_tokens": 300,
+    "confidence_threshold": 0.6,
+    "response_format": "json_schema"
+  },
+  "data": {
+    "issues_parquet_sha256": "11f4532cd6f7867fe853d08fd9f8cddfc86042f09581515bbdba2ef06687e6ad",
+    "split_meta": {
+      "cutoff": {
+        "created_at": "2025-07-08T11:45:39+00:00",
+        "number": 11883
+      },
+      "splits": {
+        "dev": {
+          "n_issues": 2400,
+          "n_with_component": 1333
+        },
+        "test": {
+          "n_issues": 600,
+          "n_with_component": 287
+        }
+      }
+    }
+  },
+  "tfidf": {
+    "model_sha256": "15c39c10997ee4be726c7f5e0b8170e4ccf2c5800e68878ed31c4c60413f3771",
+    "results_sha256": "ff7e6658e9834a5b5d963509e9edd21793ba4479052cb176b4acea7a94dfc616"
+  },
+  "ensemble": {
+    "primary_policy": "tfidf_threshold",
+    "threshold": 0.5,
+    "secondary_policies": {
+      "tfidf_threshold_or_human": 0.45,
+      "agree_or_human": null
+    },
+    "selected_on": "reports/llm_dev_runs/component_v2__dev_combined.csv (108 dev issues)",
+    "min_coverage": 0.7
+  }
+}
