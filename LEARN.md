@@ -148,3 +148,15 @@ Trên dev, em dùng xác suất lớp đối diện với nhãn form từ dự �
 5. **Đổi seed dev giúp kiểm tra điều gì?**
 
    Đổi seed tạo một mẫu phân tầng khác để xem chất lượng prompt hoặc chính sách có ổn định giữa các mẫu dev hay không. Giữ seed giúp tái lập mẫu khi so sánh các lần chạy.
+
+## Task 08 — Hình minh hoạ
+
+1. **Vì sao heatmap chuẩn hóa theo hàng nhưng vẫn ghi số đếm trong ô?**
+
+   Mỗi hàng tương ứng với một lớp thật. Màu thể hiện tỷ lệ dự đoán trong lớp đó để so sánh các lớp có quy mô khác nhau. Số đếm cho biết có bao nhiêu mẫu đứng sau mỗi tỷ lệ.
+2. **Vì sao giữ `multi` trong biểu đồ phân bố nhưng loại khỏi confusion matrix?**
+
+   Biểu đồ phân bố cho thấy quy mô của các issue thuộc nhiều component. Confusion matrix chấm mô hình phân loại đơn nhãn nên chỉ lấy các issue có đúng một component.
+3. **Vì sao ghi seed và cỡ mẫu cho mỗi lần thử prompt trên dev?**
+
+   Macro-F1 có thể thay đổi khi đổi mẫu dev. Seed và cỡ mẫu giúp nhận ra các lượt có cùng cách lấy mẫu. Đường TF-IDF là mốc cross-validation trên dev, còn mỗi cột LLM đo trên một mẫu dev cụ thể.

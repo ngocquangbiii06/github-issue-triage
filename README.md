@@ -38,10 +38,13 @@ The snapshot contains closed issues from `streamlit/streamlit`. The dataset send
 | Pull requests skipped | 9374 |
 | Earliest issue created | 2022-03-10T14:53:58Z |
 | Latest issue created | 2026-11-14T16:06:51Z |
+| Test cutoff (UTC) | 2025-07-08T11:45:39+00:00 |
+| Dev issues | 2400 |
+| Dev issues with a component label | 1333 |
+| Test issues | 600 |
+| Test issues with a component label | 287 |
 
-_Chưa đo (thiếu data/processed/split_meta.json)._
-
-_Chưa đo (thiếu reports/label_provenance.md)._
+[Label provenance report](reports/label_provenance.md)
 <!-- /AUTO:data -->
 
 ## Finding 1 — Issue forms leak type labels
@@ -81,12 +84,37 @@ We mapped `feature:*` labels by name before fitting models. Issues mapped to mul
 
 ## Results
 
+The figures show the dataset split, label provenance, and model evaluation results.
+
+<!-- AUTO:figures -->
+![Component split](reports/figures/component_split.png)
+
+![Label provenance](reports/figures/label_provenance.png)
+
+![TF-IDF confusion matrix](reports/figures/confusion_tfidf.png)
+
+![Dev prompt runs](reports/figures/dev_prompt_runs.png)
+<!-- /AUTO:figures -->
+
 ### Component routing
 
 <!-- AUTO:component_results -->
-_Chưa đo (thiếu reports/results_component_baseline.json)._
+_Chưa đo (kết quả test LLM chưa hoàn tất)._
 
-_Chưa đo (thiếu reports/results_llm_test.json)._
+| Model | Test issues | Dev CV macro-F1 | Test macro-F1 | Test accuracy | Local mean (ms/issue) | API p50 (ms) | API p95 (ms) | Cost (USD) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Majority | 257 | 0.054 | 0.056 | 0.245 | 0.002 | n/a | n/a | n/a |
+| TF-IDF + LR | 257 | 0.798 | 0.771 | 0.809 | 0.409 | n/a | n/a | n/a |
+
+| Component group | Baseline dev | Baseline test | TF-IDF F1 | LLM F1 |
+| --- | --- | --- | --- | --- |
+| `data_display` | 208 | 43 | 0.918 | n/a |
+| `charts_media` | 145 | 25 | 0.698 | n/a |
+| `input_widgets` | 284 | 63 | 0.855 | n/a |
+| `layout_navigation` | 184 | 36 | 0.817 | n/a |
+| `text_status_theming` | 119 | 35 | 0.795 | n/a |
+| `runtime_state` | 113 | 16 | 0.538 | n/a |
+| `platform_integration` | 172 | 39 | 0.775 | n/a |
 <!-- /AUTO:component_results -->
 
 ### Wrong-form detection
@@ -94,9 +122,12 @@ _Chưa đo (thiếu reports/results_llm_test.json)._
 The baseline uses eligible issues with both a form label and a human type label. The LLM evaluation uses eligible issues from the component test set, so check the sample counts before comparing scores.
 
 <!-- AUTO:misfiled_results -->
-_Chưa đo (thiếu reports/results_misfiled_baseline.json)._
+_Chưa đo (kết quả test LLM chưa hoàn tất)._
 
-_Chưa đo (thiếu reports/results_llm_test.json)._
+| Model | Test issues | Actual positives | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- | --- |
+| Never flag | 520 | 17 | 0.000 | 0.000 | 0.000 |
+| TF-IDF + LR | 520 | 17 | 0.057 | 0.412 | 0.101 |
 <!-- /AUTO:misfiled_results -->
 
 ## Error analysis

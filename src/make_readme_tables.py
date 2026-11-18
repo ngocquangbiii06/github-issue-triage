@@ -16,6 +16,13 @@ MISFILED = "reports/results_misfiled_baseline.json"
 LLM = "reports/results_llm_test.json"
 PROVENANCE = "reports/label_provenance.md"
 SHADOW = "reports/shadow_mode.md"
+FIGURES = {
+    "component_split.png": "Component split",
+    "label_provenance.png": "Label provenance",
+    "confusion_tfidf.png": "TF-IDF confusion matrix",
+    "confusion_llm.png": "LLM confusion matrix",
+    "dev_prompt_runs.png": "Dev prompt runs",
+}
 
 AUTO_BLOCK = re.compile(
     r"(<!-- AUTO:(\w+) -->)(.*?)(<!-- /AUTO:\2 -->)", re.DOTALL
@@ -209,6 +216,14 @@ def render_shadow(data):
     return f"{link}\n\n{count[0]}" if count else link
 
 
+def render_figures(root):
+    return "\n\n".join(
+        f"![{alt}](reports/figures/{name})"
+        for name, alt in FIGURES.items()
+        if (root / "reports/figures" / name).is_file()
+    )
+
+
 def main(root=None):
     root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
     llm = _read_json(root / LLM)
@@ -219,6 +234,7 @@ def main(root=None):
         "taxonomy": render_taxonomy(GROUP_DESCRIPTIONS),
         "component_results": render_component_results({"baseline": _read_json(root / COMPONENT), "llm": llm}),
         "misfiled_results": render_misfiled_results({"baseline": _read_json(root / MISFILED), "llm": llm}),
+        "figures": render_figures(root),
         "shadow": render_shadow({"report": _read_text(root / SHADOW)}),
     }
     readme = root / "README.md"
