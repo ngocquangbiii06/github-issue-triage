@@ -53,3 +53,16 @@ def test_workflow_connects_both_schedules_to_predictor():
         assert request["parameters"]["method"] == method
         assert "$env.PREDICTOR_URL" in request["parameters"]["url"]
         assert "http://localhost:8000" in request["parameters"]["url"]
+
+
+def test_noauth_workflow_is_readonly_and_has_no_credentials():
+    path = WORKFLOW.parent / "shadow_mode_noauth.json"
+    source = path.read_text(encoding="utf-8")
+    nodes = json.loads(source)["nodes"]
+    github_requests = [node for node in nodes if "api.github.com" in node["parameters"].get("url", "")]
+    assert len(github_requests) == 3
+    for node in github_requests:
+        assert node["parameters"]["method"] == "GET"
+        assert node["parameters"]["authentication"] == "none"
+    assert not any("credentials" in node for node in nodes)
+    assert not re.search(r"(?:ghp_|gho_|github_pat_|gsk_)[A-Za-z0-9_]+", source)
