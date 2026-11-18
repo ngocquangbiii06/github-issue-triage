@@ -94,3 +94,35 @@ Mỗi dự đoán chỉ có một nhãn, trong khi issue `multi` có nhiều nh�
 
 **4. Em chọn ngưỡng báo gửi nhầm form thế nào?**
 Trên dev, em dùng xác suất lớp đối diện với nhãn form từ dự đoán ngoài fold rồi chọn ngưỡng có F1 cao nhất. Em giữ cố định ngưỡng đó khi chấm test.
+
+## Task 04 — Đánh giá LLM (dev/test, lock, chi phí)
+
+1. **Vì sao chỉnh prompt trên dev và chỉ chấm test sau khi đã chốt cấu hình?** Mỗi kết quả dùng để chọn prompt đều ảnh hưởng đến lựa chọn. Giữ tập test theo thời gian đến cuối giúp đo khả năng tổng quát hóa cho issue mới. Giữ seed và phân tầng theo component giúp so sánh các phiên bản prompt trên cùng mẫu dev.
+2. **Khóa test và cache đảm nhận việc gì khi hết quota?** Khóa ghi hash của prompt đã render, model và trạng thái hoàn tất. Lần chạy lại phải khớp cấu hình và tiếp tục từ phần đã lưu, còn cache giúp dùng lại dự đoán hợp lệ mà không gọi lại Groq.
+3. **Vì sao báo cáo cả macro-F1 toàn tập, macro-F1 phần tự tin và coverage?** Macro-F1 toàn tập cho thấy chất lượng theo từng nhóm với trọng số bằng nhau. Macro-F1 phần tự tin cho biết chất lượng khi hệ thống tự xử lý, còn coverage cho biết tỷ lệ issue được xử lý theo cách đó. Tăng ngưỡng tự tin có thể chuyển thêm issue sang người kiểm duyệt.
+4. **Đo độ trễ và chi phí API thế nào khi có retry, cache và free tier?** Tính p50/p95 từ các lượt HTTP ghi nhận và cộng token cả lượt retry có usage. Cache hit không phát sinh lượt gọi. Báo cáo số tiền thực trả trên free tier và ước tính riêng theo giá input/output khi có đơn giá.
+5. **So sánh F1 misfiled giữa TF-IDF và LLM cần kiểm tra gì?** Đối chiếu điều kiện chọn tập đánh giá và số dương thật. Baseline dùng các issue test có nhãn misfiled, còn LLM chỉ dùng các issue đủ nhãn trong tập đánh giá component.
+
+## Task 05a — Shadow mode: hạ tầng
+
+1. **Shadow mode dùng để làm gì?** Hệ thống dự đoán trên issue mới và lưu kết quả để đối chiếu về sau với nhãn người gắn. Quy trình triage của maintainers vẫn diễn ra bình thường.
+2. **Workflow bảo đảm chỉ đọc GitHub như thế nào?** Ba request gửi tới GitHub đều dùng `GET` với credential chỉ đọc. Các request `POST` gửi dữ liệu tới predictor nội bộ.
+3. **Chạy lại cùng một issue được xử lý thế nào?** Khóa chính gồm số issue, model và phiên bản prompt. Upsert cập nhật hàng theo khóa đó, còn `has_ok_prediction()` giúp bỏ qua công việc đã thành công.
+4. **Điều gì xảy ra khi hết quota?** Lưu trạng thái `skipped_quota` và số lượt bỏ qua trong nhật ký lượt chạy. Lượt sau có thể thử lại các khóa chưa có kết quả `ok` nếu issue còn trong đợt lấy dữ liệu.
+5. **Vì sao đọc lịch sử sự kiện nhãn?** Danh sách nhãn hiện tại cho biết nhãn còn trên issue. Sự kiện gắn và gỡ nhãn có thông tin tác nhân để predictor xác định nguồn gốc của nhãn.
+
+## Task 05b — Predictor API
+
+1. **Vì sao khóa dự đoán gồm số issue, model và phiên bản prompt?** Cùng một issue có thể được dự đoán với nhiều cấu hình. Mỗi cấu hình có một bản ghi riêng. Predictor bỏ qua cấu hình đã có kết quả `ok` và thử lại khi trạng thái là `error` hoặc `skipped_quota`.
+2. **Điều gì xảy ra khi hết quota giữa lượt chạy?** Predictor lưu `skipped_quota` cho issue đang xử lý và các issue đủ điều kiện còn lại trong payload. Khi workflow gửi lại chúng, predictor tiếp tục từ các issue chưa có kết quả `ok`.
+3. **Vì sao cần lịch sử sự kiện khi tính ground truth?** Nhãn hiện tại cho biết kết quả triage. Tác nhân của sự kiện gắn nhãn gần nhất cho biết có cần loại nhãn do bot gắn hay không. Quy tắc trùng với bước dựng dataset.
+4. **Nhãn form được xác định thế nào?** Khi dự đoán, predictor dùng nhãn type hiện tại làm đại diện cho nhãn form. Nếu issue đã được triage, nhãn đó có thể đã đổi. Khi tính ground truth, predictor tìm nhãn type từ sự kiện trong cửa sổ lúc tạo issue.
+5. **Mẫu số của agreement là gì?** Mỗi chỉ số chỉ đếm hàng dự đoán `ok` có cả dự đoán và ground truth hợp lệ cho chỉ số đó. Ví dụ, một issue có thể dùng để đo agreement component dù chưa xác định được misfiled.
+
+## Task 06a — README tự sinh số liệu
+
+1. **Vì sao điểm macro-F1 cao chưa đủ để đánh giá mô hình phân loại loại issue?** Heading và nhãn do form tự thêm có thể tiết lộ lựa chọn của người gửi. Đối chiếu mô hình chỉ đọc title và summary, rồi xem mô hình phát hiện được bao nhiêu ca gửi nhầm form.
+2. **Vì sao dự án truy nguồn người gắn nhãn?** Một số nhãn cuối là đầu ra từ AI triage của Streamlit. Event `labeled` cuối cho biết ai gắn nhãn đang có hiệu lực, để tập đánh giá giữ nhãn do người gắn.
+3. **Làm sao để số trong README khớp với report?** Script đọc file nguồn và cập nhật từng khối Markdown theo marker. Test chạy trên fixture để kiểm tra định dạng số, phần văn bản bao quanh và kết quả khi sinh lại.
+4. **Khi nào có thể so sánh F1 của hai mô hình phát hiện nhầm form?** Cần biết hai mô hình được chấm trên cùng mẫu và cùng định nghĩa nhãn dương. Số mẫu dương giúp giải thích mức độ biến động của điểm khi tập test có ít ca nhầm form.
+5. **Shadow mode đo được gì?** Quy trình ghi dự đoán cho issue mới rồi đối chiếu với nhãn do người gắn khi nhãn có sẵn. Độ đồng thuận đo được giới hạn ở các issue có ground truth. Thời gian thực tế tiết kiệm cho maintainer cần một phép đo riêng.
