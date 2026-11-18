@@ -31,6 +31,10 @@ PREDICTION_FIELDS = (
     "number", "url", "title", "component", "llm_component", "confidence", "needs_human",
     "form_type_guess", "template_label", "target", "misfiled", "llm_misfiled", "reason",
 )
+DEV_PREDICTION_FIELDS = (
+    "number", "component", "llm_component", "confidence", "needs_human", "form_type_guess",
+    "template_label", "target", "misfiled", "llm_misfiled", "status",
+)
 
 
 class LockRefused(ValueError):
@@ -202,7 +206,7 @@ def _prediction_row(issue: dict, result: dict) -> dict:
 
 
 def _run(classifier: LLMClassifier, issues: list[dict], split: str,
-         limit: int | None, reports_dir: Path) -> int:
+         limit: int | None, reports_dir: Path, seed: int = DEV_SEED) -> int:
     is_test = split == "test"
     identity = {
         "prompt_hash": classifier.prompt_hash, "prompt_version": classifier.prompt_version,
@@ -215,8 +219,10 @@ def _run(classifier: LLMClassifier, issues: list[dict], split: str,
         path = reports_dir / "results_llm_test.json"
     else:
         model_slug = re.sub(r"[^a-zA-Z0-9_.-]+", "_", classifier.model)
-        name = f"{classifier.prompt_version}__{model_slug}__n{limit}.json"
-        path = reports_dir / "llm_dev_runs" / name
+        seed_suffix = f"__seed{seed}" if seed != DEV_SEED else ""
+        name = f"{classifier.prompt_version}__{model_slug}__n{limit}{seed_suffix}"
+        path = reports_dir / "llm_dev_runs" / f"{name}.json"
+        csv_path = path.with_suffix(".csv")
 
     # Tie a checkpoint to the exact issue inputs and labels selected for the run.
     sample_hash = hashlib.sha256(json.dumps(issues, sort_keys=True, default=str).encode()).hexdigest()
@@ -226,6 +232,8 @@ def _run(classifier: LLMClassifier, issues: list[dict], split: str,
     }
     if is_test:
         metadata["n_test"] = len(issues)
+    elif seed != DEV_SEED:
+        metadata["seed"] = seed
     previous = _read_json(path) if path.exists() else {}
     matches = all(previous.get(key) == value for key, value in metadata.items() if key != "prompt_version")
     if is_test and previous and not matches:
@@ -241,7 +249,22 @@ def _run(classifier: LLMClassifier, issues: list[dict], split: str,
         calls = previous["api_calls"]
         headers = previous["rate_limit_headers"]
 
-    def save(complete: bool) -> None:
+    def save_csv() -> None:
+        fields = PREDICTION_FIELDS if is_test else DEV_PREDICTION_FIELDS
+        with _atomic_text(csv_path) as handle:
+            writer = csv.DictWriter(
+                handle, fieldnames=fields, extrasaction="raise" if is_test else "ignore",
+            )
+            writer.writeheader()
+            if is_test:
+                writer.writerows(rows)
+            else:
+                writer.writerows(
+                    {**row, "status": "ok" if row["llm_component"] is not None else "error"}
+                    for row in rows
+                )
+
+    def save(complete: bool, *, stopped: bool = False) -> None:
         summary = summarize(rows, calls)
         if not is_test:
             summary["macro_f1"] = summary.pop("test_macro_f1")
@@ -254,6 +277,8 @@ def _run(classifier: LLMClassifier, issues: list[dict], split: str,
         if not complete:
             result.update(predictions=rows, api_calls=calls)
         _write_json(path, result)
+        if stopped and not is_test:
+            save_csv()
 
     try:
         for issue in issues[len(rows):]:
@@ -262,7 +287,7 @@ def _run(classifier: LLMClassifier, issues: list[dict], split: str,
             if result["rate_limit_headers"] is not None:
                 headers = result["rate_limit_headers"]
             if result.get("error") in {"http_401", "http_403", "http_404"}:
-                save(complete=False)
+                save(complete=False, stopped=True)
                 print(f"Groq rejected the credentials or model ({result['error']}). "
                       f"Saved {len(rows)}/{len(issues)} predictions to {path}.", file=sys.stderr)
                 return 1
@@ -273,18 +298,14 @@ def _run(classifier: LLMClassifier, issues: list[dict], split: str,
         calls.extend(exc.calls)
         if exc.rate_limit_headers is not None:
             headers = exc.rate_limit_headers
-        save(complete=False)
+        save(complete=False, stopped=True)
         print(f"{exc} Saved {len(rows)}/{len(issues)} predictions to {path}.", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        save(complete=False)
+        save(complete=False, stopped=True)
         return 130
 
-    if is_test:
-        with _atomic_text(csv_path) as handle:
-            writer = csv.DictWriter(handle, fieldnames=PREDICTION_FIELDS)
-            writer.writeheader()
-            writer.writerows(rows)
+    save_csv()
     save(complete=True)
     if is_test:
         _write_json(lock_path, {**lock, "complete": True})
@@ -297,6 +318,7 @@ def main(argv: list[str] | None = None, *, dataset_path: Path = DATASET,
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=("dev", "test"), required=True)
     parser.add_argument("--limit", type=int, help="Number of dev issues to sample.")
+    parser.add_argument("--seed", type=int, help=f"Dev sampling seed (default: {DEV_SEED}).")
     parser.add_argument("--prompt", type=Path)
     parser.add_argument("--model")
     args = parser.parse_args(argv)
@@ -304,14 +326,17 @@ def main(argv: list[str] | None = None, *, dataset_path: Path = DATASET,
         parser.error("--split dev requires a positive --limit.")
     if args.split == "test" and args.limit is not None:
         parser.error("--limit is only allowed on dev.")
+    if args.split == "test" and args.seed is not None:
+        parser.error("--seed is only allowed on dev.")
 
     try:
-        issues = select_issues(pd.read_parquet(dataset_path), args.split, args.limit)
+        seed = DEV_SEED if args.seed is None else args.seed
+        issues = select_issues(pd.read_parquet(dataset_path), args.split, args.limit, seed)
         if not issues:
             raise ValueError(f"No single-component issues found in {args.split}.")
         classifier = LLMClassifier(model=args.model, prompt_path=args.prompt)
         with _test_run_guard(reports_dir) if args.split == "test" else nullcontext():
-            return _run(classifier, issues, args.split, args.limit, reports_dir)
+            return _run(classifier, issues, args.split, args.limit, reports_dir, seed)
     except (ValueError, OSError) as exc:
         print(exc, file=sys.stderr)
         return 1

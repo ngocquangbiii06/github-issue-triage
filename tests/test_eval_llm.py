@@ -69,7 +69,7 @@ def offline_run(monkeypatch, tmp_path):
         {"number": i, "split": split, "component": a, "text_component": f"Issue {i}",
          "url": f"https://github.com/streamlit/streamlit/issues/{i}", "title": f"Issue {i}",
          "template_label": "bug", "target": "enhancement", "misfiled": True}
-        for i, split in [(1, "test"), (2, "test"), (3, "dev"), (4, "dev")]
+        for i, split in [(1, "test"), (2, "test"), *((i, "dev") for i in range(3, 11))]
     ]
     pd.DataFrame(records).to_parquet(dataset)
     monkeypatch.setattr(llm, "load_dotenv", Mock())
@@ -123,12 +123,52 @@ def test_test_lock_resume_rejects_other_configuration_and_completed_runs(offline
 
 def test_dev_quota_writes_partial_report_without_test_lock(offline_run):
     run, post, success, quota, reports = offline_run
-    post.side_effect = [success, quota]
-    assert run("--split", "dev", "--limit", "2") == 2
+    post.side_effect = [success, quota, response(status=422)]
+    args = ("--split", "dev", "--limit", "2")
+    assert run(*args) == 2
     path = reports / "llm_dev_runs" / "component_v1__openai_gpt-oss-20b__n2.json"
     report = json.loads(path.read_text(encoding="utf-8"))
     assert report["n_completed"] == 1
     assert report["complete"] is False
+    with path.with_suffix(".csv").open(encoding="utf-8", newline="") as handle:
+        partial = list(csv.DictReader(handle))
+    assert len(partial) == 1
+    assert partial[0]["status"] == "ok"
+
+    assert run(*args) == 0
+    with path.with_suffix(".csv").open(encoding="utf-8", newline="") as handle:
+        completed = list(csv.DictReader(handle))
+    assert completed[:1] == partial
+    assert completed[1]["status"] == "error"
+    assert completed[1]["llm_component"] == ""
+    assert not (reports / "llm_test_lock.json").exists()
+
+
+def test_dev_seed_selects_reproducible_samples_and_exports_csv(offline_run):
+    run, post, success, _, reports = offline_run
+    post.return_value = success
+    args = ("--split", "dev", "--limit", "3")
+    old_stem = "component_v1__openai_gpt-oss-20b__n3"
+
+    def run_sample(seed_args, stem):
+        assert run(*args, *seed_args) == 0
+        path = reports / "llm_dev_runs" / stem
+        assert path.with_suffix(".json").is_file()
+        with path.with_suffix(".csv").open(encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            assert reader.fieldnames == [
+                "number", "component", "llm_component", "confidence", "needs_human",
+                "form_type_guess", "template_label", "target", "misfiled", "llm_misfiled", "status",
+            ]
+            rows = list(reader)
+        assert len(rows) == 3
+        assert all(row["status"] == "ok" and row["llm_component"] == row["component"] for row in rows)
+        return [row["number"] for row in rows]
+
+    default_sample = run_sample((), old_stem)
+    sample = run_sample(("--seed", "7"), old_stem + "__seed7")
+    assert set(sample) != set(default_sample)
+    assert sample == run_sample(("--seed", "7"), old_stem + "__seed7")
     assert not (reports / "llm_test_lock.json").exists()
 
 

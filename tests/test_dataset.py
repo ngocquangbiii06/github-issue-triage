@@ -1,8 +1,11 @@
 import json
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.model_selection import StratifiedKFold
 
 import build_dataset
 from taxonomy import GROUP_NAMES
@@ -184,10 +187,14 @@ def test_component_baseline_artifacts(monkeypatch, tmp_path):
     monkeypatch.setattr(baseline, "DATASET", dataset)
     monkeypatch.setattr(baseline, "REPORTS", tmp_path / "reports")
     monkeypatch.setattr(baseline, "MODEL_PATH", tmp_path / "models" / "model.joblib")
+    timings = iter([0.0, 0.01, 0.01, 0.03, 0.0, 0.02, 0.02, 0.06])
+    monkeypatch.setattr(baseline, "time", SimpleNamespace(perf_counter=timings.__next__))
 
     baseline.main()
 
-    results = json.loads((baseline.REPORTS / "results_component_baseline.json").read_text())
+    report = baseline.REPORTS / "results_component_baseline.json"
+    original_report = report.read_bytes()
+    results = json.loads(original_report)
     assert results["labels"] == GROUP_NAMES
     assert results["n_test"] == len(GROUP_NAMES)
     assert results["class_counts"]["test"] == dict.fromkeys(GROUP_NAMES, 1)
@@ -197,5 +204,45 @@ def test_component_baseline_artifacts(monkeypatch, tmp_path):
     assert predictions.component.tolist() == GROUP_NAMES
     assert predictions.pred.tolist() == GROUP_NAMES
     assert predictions.pred_probability.between(0, 1).all()
+    columns = [f"proba_{group}" for group in GROUP_NAMES]
+    assert np.allclose(predictions[columns].max(axis=1), predictions.pred_probability)
+    oof = pd.read_csv(baseline.REPORTS / "component_baseline_dev_oof.csv")
+    assert oof.number.tolist() == [row["number"] for row in rows if row["split"] == "dev"]
+    assert np.allclose(oof[columns].sum(axis=1), 1)
     model = joblib.load(baseline.MODEL_PATH)
     assert model.predict(["example data_display issue"]).tolist() == ["data_display"]
+
+    baseline.main()
+
+    assert report.read_bytes() == original_report
+
+
+def test_component_oof_never_predicts_issues_seen_during_fit():
+    import baseline_component as baseline
+
+    class FoldClassifier(ClassifierMixin, BaseEstimator):
+        def fit(self, text, labels):
+            self.seen_ = set(text)
+            self.classes_ = np.unique(labels)
+            return self
+
+        def predict_proba(self, text):
+            assert self.seen_.isdisjoint(text)
+            return np.tile([0.8, 0.2], (len(text), 1))
+
+        def predict(self, text):
+            return self.classes_[self.predict_proba(text).argmax(axis=1)]
+
+    a, b = sorted(GROUP_NAMES[:2])
+    dev = pd.DataFrame({
+        "number": range(10), "text_component": [f"issue {i}" for i in range(10)],
+        "component": [a, b] * 5,
+    }, index=range(10, 20))
+    cv = StratifiedKFold(5, shuffle=True, random_state=42)
+
+    oof = baseline.out_of_fold_predictions(FoldClassifier(), dev, cv)
+
+    assert oof.number.tolist() == list(range(10))
+    assert oof.pred.tolist() == [a] * 10
+    assert oof[f"proba_{a}"].tolist() == [0.8] * 10
+    assert oof[f"proba_{b}"].tolist() == [0.2] * 10

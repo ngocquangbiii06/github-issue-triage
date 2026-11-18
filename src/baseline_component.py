@@ -12,7 +12,7 @@ from sklearn.dummy import DummyClassifier
 from sklearn.metrics import (
     accuracy_score, confusion_matrix, f1_score, make_scorer, precision_recall_fscore_support,
 )
-from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_score
+from sklearn.model_selection import GridSearchCV, StratifiedKFold, cross_val_predict, cross_val_score
 
 from baseline import make_pipe
 from taxonomy import GROUP_NAMES
@@ -50,6 +50,39 @@ def top_terms(model) -> dict[str, list[str]]:
         weights = np.vstack((-weights[0], weights[0]))
     return {label: terms[np.argsort(-row, kind="stable")[:10]].tolist()
             for label, row in zip(classifier.classes_, weights)}
+
+
+def _add_probabilities(rows: pd.DataFrame, probabilities: np.ndarray,
+                       classes: np.ndarray) -> pd.DataFrame:
+    columns = pd.DataFrame(
+        probabilities, index=rows.index, columns=[f"proba_{label}" for label in classes],
+    )
+    return pd.concat([rows, columns], axis=1)
+
+
+def out_of_fold_predictions(model, dev: pd.DataFrame, cv: StratifiedKFold) -> pd.DataFrame:
+    probabilities = cross_val_predict(
+        model, dev.text_component, dev.component, cv=cv, method="predict_proba",
+    )
+    # cross_val_predict encodes labels in sorted order before fitting each clone.
+    classes = np.unique(dev.component)
+    rows = dev[["number", "component"]].assign(pred=classes[probabilities.argmax(axis=1)])
+    return _add_probabilities(rows, probabilities, classes)
+
+
+def _write_results(path: Path, results: dict) -> None:
+    try:
+        previous = json.loads(path.read_text(encoding="utf-8"))
+        # Preserve recorded timings when a rerun only refreshes prediction artifacts.
+        for name, metrics in results["results"].items():
+            prior_metrics = previous["results"][name]
+            if "latency_ms_per_issue" in prior_metrics:
+                prior_metrics["latency_ms_per_issue"] = metrics["latency_ms_per_issue"]
+        if previous == results:
+            return
+    except (FileNotFoundError, ValueError, KeyError, TypeError):
+        pass
+    path.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
@@ -109,13 +142,14 @@ def main():
     output_predictions = test[["number", "url", "title", "component"]].assign(
         pred=predictions, pred_probability=probabilities[np.arange(len(test)), winners]
     )
+    output_predictions = _add_probabilities(output_predictions, probabilities, model.classes_)
+    dev_predictions = out_of_fold_predictions(model, dev, cv)
     REPORTS.mkdir(parents=True, exist_ok=True)
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, MODEL_PATH)
     output_predictions.to_csv(REPORTS / "component_baseline_test_predictions.csv", index=False, encoding="utf-8")
-    (REPORTS / "results_component_baseline.json").write_text(
-        json.dumps(results, indent=2) + "\n", encoding="utf-8",
-    )
+    dev_predictions.to_csv(REPORTS / "component_baseline_dev_oof.csv", index=False, encoding="utf-8")
+    _write_results(REPORTS / "results_component_baseline.json", results)
     print(f"Component baseline: dev={len(dev)}, test={len(test)}, reports={REPORTS}")
 
 
