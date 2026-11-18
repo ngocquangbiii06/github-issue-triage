@@ -126,3 +126,25 @@ Trên dev, em dùng xác suất lớp đối diện với nhãn form từ dự �
 3. **Làm sao để số trong README khớp với report?** Script đọc file nguồn và cập nhật từng khối Markdown theo marker. Test chạy trên fixture để kiểm tra định dạng số, phần văn bản bao quanh và kết quả khi sinh lại.
 4. **Khi nào có thể so sánh F1 của hai mô hình phát hiện nhầm form?** Cần biết hai mô hình được chấm trên cùng mẫu và cùng định nghĩa nhãn dương. Số mẫu dương giúp giải thích mức độ biến động của điểm khi tập test có ít ca nhầm form.
 5. **Shadow mode đo được gì?** Quy trình ghi dự đoán cho issue mới rồi đối chiếu với nhãn do người gắn khi nhãn có sẵn. Độ đồng thuận đo được giới hạn ở các issue có ground truth. Thời gian thực tế tiết kiệm cho maintainer cần một phép đo riêng.
+
+## Task 07 — Kết hợp TF-IDF + LLM
+
+1. **Vì sao dùng xác suất out-of-fold để chọn ngưỡng trên dev?**
+
+   Mỗi issue được dự đoán bởi pipeline chỉ fit TF-IDF và logistic regression trên các fold còn lại. Xác suất trên dữ liệu mô hình đã fit có thể quá cao và làm sai lệch ngưỡng.
+
+2. **Vì sao dùng bất đồng giữa TF-IDF và LLM để chuyển người duyệt?**
+
+   Hai mô hình dựa trên các tín hiệu khác nhau, nên bất đồng là lý do để kiểm tra thêm. Chúng vẫn có thể đồng ý cùng một nhãn sai, vì vậy cần đo cả độ phủ lẫn chất lượng trên các issue được tự động xử lý.
+
+3. **Chọn ngưỡng thế nào và khi nào được dùng nhãn test?**
+
+   Tìm ngưỡng có macro-F1 tự động cao nhất trong các ngưỡng đạt độ phủ tối thiểu trên dev. Sau khi chốt ngưỡng, áp dụng nguyên giá trị đó lên test và dùng nhãn test để tính điểm.
+
+4. **Macro-F1 toàn tập xử lý `needs_human` ra sao?**
+
+   Issue chuyển người duyệt đóng góp một false negative cho lớp thật và vẫn nằm trong mẫu số của coverage. Macro-F1 tự động chỉ tính trên các issue hệ thống đã gán nhãn, nên cần đọc cùng macro-F1 toàn tập.
+
+5. **Đổi seed dev giúp kiểm tra điều gì?**
+
+   Đổi seed tạo một mẫu phân tầng khác để xem chất lượng prompt hoặc chính sách có ổn định giữa các mẫu dev hay không. Giữ seed giúp tái lập mẫu khi so sánh các lần chạy.
