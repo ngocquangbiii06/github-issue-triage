@@ -25,6 +25,7 @@ def main(path: Path = REPORT_PATH) -> None:
     recent = shadow_store.recent_runs()
     first, last = stats["first_fetched_at"], stats["last_fetched_at"]
     period = f"{first} đến {last}" if first else "chưa có"
+    routes = ", ".join(f"`{route}` ({count})" for route, count in sorted(stats["route_distribution"].items()))
     lines = [
         f"Shadow mode: {stats['n_predicted_issues']} issue đã dự đoán",
         "",
@@ -32,7 +33,9 @@ def main(path: Path = REPORT_PATH) -> None:
         f"- Số lượt chạy: {stats['n_runs']}",
         f"- Số bản ghi đang ở trạng thái `skipped_quota`: {stats['n_skipped_quota']}",
         f"- Số issue đã có ground truth: {stats['n_with_ground_truth']}",
+        f"- Số bản ghi theo route gồm {routes or 'chưa có dữ liệu'}",
         f"- Agreement component: {_agreement(stats['component_agreement'])}",
+        f"- Agreement của `final_component` đạt {_agreement(stats['final_component_agreement'])}",
         f"- Agreement misfiled: {_agreement(stats['misfiled_agreement'])}",
         "",
         "## Lượt chạy gần nhất",
@@ -40,11 +43,11 @@ def main(path: Path = REPORT_PATH) -> None:
     ]
     if recent:
         lines.extend([
-            "| ID | Bắt đầu (UTC) | Kết thúc (UTC) | Đã nhận | Cần dự đoán | Thành công | Hết quota | Lỗi |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| ID | Bắt đầu (UTC) | Kết thúc (UTC) | Đã nhận | Cần dự đoán | Thành công | Bỏ qua do quota | Dùng TF-IDF do quota | Lỗi |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ])
         columns = ("run_id", "started_at", "finished_at", "n_seen", "n_new", "n_predicted",
-                   "n_skipped_quota", "error")
+                   "n_skipped_quota", "n_quota_fallback", "error")
         lines.extend("| " + " | ".join(_cell(run[key]) for key in columns) + " |" for run in recent)
     else:
         lines.append("chưa có")

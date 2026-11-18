@@ -160,3 +160,17 @@ Trên dev, em dùng xác suất lớp đối diện với nhãn form từ dự �
 3. **Vì sao ghi seed và cỡ mẫu cho mỗi lần thử prompt trên dev?**
 
    Macro-F1 có thể thay đổi khi đổi mẫu dev. Seed và cỡ mẫu giúp nhận ra các lượt có cùng cách lấy mẫu. Đường TF-IDF là mốc cross-validation trên dev, còn mỗi cột LLM đo trên một mẫu dev cụ thể.
+
+## Task 05c — Shadow mode lai TF-IDF → LLM
+
+**1. Em chọn ngưỡng định tuyến TF-IDF sang LLM như thế nào?**
+
+Em so sánh các ngưỡng trên tập dev, rồi cố định ngưỡng đã chọn trước khi đánh giá trên test. Khi xác suất cao nhất của TF-IDF đạt ngưỡng, em dùng dự đoán TF-IDF. Các trường hợp dưới ngưỡng được chuyển sang LLM.
+
+**2. Em xử lý hết quota LLM giữa một lượt chạy như thế nào?**
+
+Em dùng kết quả TF-IDF đã tính cho issue đó và cho những issue cần LLM còn lại trong lượt. Em lưu route `tfidf_quota_fallback` và đếm số lần dùng nó để theo dõi ảnh hưởng của quota.
+
+**3. Em đo agreement cho chính sách lai như thế nào khi chỉ một số issue có nhãn người gắn?**
+
+Em so sánh `final_component` với nhãn người gắn trên các bản ghi dự đoán thành công có component hợp lệ ở cả hai phía. Em công bố cả tỷ lệ trùng nhãn và mẫu số `n` để người đọc biết phép đo dựa trên bao nhiêu bản ghi.

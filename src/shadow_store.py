@@ -21,11 +21,13 @@ from sqlalchemy import (
     case,
     create_engine,
     func,
+    inspect,
     or_,
     select,
 )
 from sqlalchemy.engine import Engine, URL, make_url
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.schema import CreateColumn
 
 
 DEFAULT_DATABASE_URL = "sqlite:///data/shadow.db"
@@ -50,6 +52,10 @@ predictions = Table(
     Column("needs_human", Boolean),
     Column("tfidf_component", String),
     Column("tfidf_proba", Float),
+    Column("route", String),
+    Column("final_component", String),
+    Column("tfidf_threshold", Float),
+    Column("policy", String),
     Column("latency_ms", Float),
     Column("prompt_tokens", Integer),
     Column("completion_tokens", Integer),
@@ -81,6 +87,7 @@ runs = Table(
     Column("n_new", Integer, nullable=False, server_default="0"),
     Column("n_predicted", Integer, nullable=False, server_default="0"),
     Column("n_skipped_quota", Integer, nullable=False, server_default="0"),
+    Column("n_quota_fallback", Integer, nullable=False, server_default="0"),
     Column("error", Text),
 )
 
@@ -101,13 +108,29 @@ def _engine() -> Engine:
 
 
 def init_db() -> Engine:
-    """Create missing tables in DATABASE_URL and return the configured engine."""
+    """Create or upgrade shadow tables and return the configured engine."""
     engine = _engine()
     url = engine.url
     if url.get_backend_name() == "sqlite" and url.database not in {None, "", ":memory:"}:
         if not url.query.get("uri"):
             Path(url.database).parent.mkdir(parents=True, exist_ok=True)
-    metadata.create_all(engine)
+    with engine.begin() as connection:
+        if engine.dialect.name == "sqlite":
+            # Serialize inspection and DDL across SQLite processes.
+            connection.exec_driver_sql("BEGIN IMMEDIATE")
+        metadata.create_all(connection)
+        inspector = inspect(connection)
+        for table, names in (
+            (predictions, ("route", "final_component", "tfidf_threshold", "policy")),
+            (runs, ("n_quota_fallback",)),
+        ):
+            existing = {column["name"] for column in inspector.get_columns(table.name)}
+            for name in names:
+                if name in existing:
+                    continue
+                definition = CreateColumn(table.c[name]).compile(dialect=engine.dialect)
+                if_missing = " IF NOT EXISTS" if engine.dialect.name == "postgresql" else ""
+                connection.exec_driver_sql(f"ALTER TABLE {table.name} ADD COLUMN{if_missing} {definition}")
     return engine
 
 
@@ -177,6 +200,7 @@ def finish_run(
     n_new: int = 0,
     n_predicted: int = 0,
     n_skipped_quota: int = 0,
+    n_quota_fallback: int = 0,
     error: str | None = None,
 ) -> None:
     with _engine().begin() as connection:
@@ -187,6 +211,7 @@ def finish_run(
                 n_new=n_new,
                 n_predicted=n_predicted,
                 n_skipped_quota=n_skipped_quota,
+                n_quota_fallback=n_quota_fallback,
                 error=error,
             )
         )
@@ -233,9 +258,12 @@ def pending_ground_truth(limit: int = 50) -> list[int]:
 def stats() -> dict:
     """Summarize persisted rows and compare successful predictions with human labels."""
     pred, truth = predictions.c, ground_truth.c
+    truth_component_eligible = and_(truth.component.is_not(None), truth.component != "multi")
     component_eligible = and_(
-        pred.component_pred.is_not(None), pred.component_pred != "multi",
-        truth.component.is_not(None), truth.component != "multi",
+        pred.component_pred.is_not(None), pred.component_pred != "multi", truth_component_eligible,
+    )
+    final_component_eligible = and_(
+        pred.final_component.is_not(None), pred.final_component != "multi", truth_component_eligible,
     )
     misfiled_eligible = and_(pred.misfiled_pred.is_not(None), truth.misfiled.is_not(None))
     agreement = (
@@ -243,6 +271,8 @@ def stats() -> dict:
             func.count(truth.issue_number.distinct()),
             func.count(case((component_eligible, 1))),
             func.count(case((and_(component_eligible, pred.component_pred == truth.component), 1))),
+            func.count(case((final_component_eligible, 1))),
+            func.count(case((and_(final_component_eligible, pred.final_component == truth.component), 1))),
             func.count(case((misfiled_eligible, 1))),
             func.count(case((and_(misfiled_eligible, pred.misfiled_pred == truth.misfiled), 1))),
         )
@@ -258,10 +288,14 @@ def stats() -> dict:
             select(func.count(pred.issue_number.distinct()), func.min(pred.fetched_at), func.max(pred.fetched_at))
             .where(pred.status == "ok")
         ).one()
-        n_ground_truth, component_n, component_match, misfiled_n, misfiled_match = (
+        n_ground_truth, component_n, component_match, final_n, final_match, misfiled_n, misfiled_match = (
             connection.execute(agreement).one()
         )
         n_runs = connection.scalar(select(func.count()).select_from(runs))
+        route_counts = connection.execute(
+            select(pred.route, func.count()).where(pred.route.is_not(None)).group_by(pred.route)
+        )
+        route_distribution = {route: count for route, count in route_counts}
 
     return {
         "n_predictions": n_predictions,
@@ -271,6 +305,8 @@ def stats() -> dict:
         "n_skipped_quota": n_skipped_quota,
         "first_fetched_at": _as_utc(first).isoformat() if first is not None else None,
         "last_fetched_at": _as_utc(last).isoformat() if last is not None else None,
+        "route_distribution": route_distribution,
         "component_agreement": {"n": component_n, "rate": component_match / component_n if component_n else None},
+        "final_component_agreement": {"n": final_n, "rate": final_match / final_n if final_n else None},
         "misfiled_agreement": {"n": misfiled_n, "rate": misfiled_match / misfiled_n if misfiled_n else None},
     }

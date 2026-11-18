@@ -11,6 +11,7 @@ from fastapi import FastAPI, Query, Request
 from pydantic import AwareDatetime, BaseModel, Field, NonNegativeInt, PositiveInt
 
 import config
+import shadow_config
 import shadow_store
 from build_dataset import actor_is_bot, component_text, initial_type, last_label_actors, type_of
 from llm_classifier import LLMClassifier, MissingAPIKey, QuotaExhausted
@@ -55,7 +56,7 @@ class GitHubEvent(BaseModel):
 
 class RunPayload(BaseModel):
     issues: list[GitHubIssue]
-    max_predict: NonNegativeInt = 20
+    max_predict: NonNegativeInt = shadow_config.SHADOW_MAX_PREDICT
 
 
 class GroundTruthPayload(BaseModel):
@@ -67,7 +68,10 @@ class GroundTruthPayload(BaseModel):
 async def lifespan(app: FastAPI):
     app.state.db = shadow_store.init_db().url.get_backend_name()
     app.state.model = config.DEFAULT_MODEL
-    app.state.prompt_version = config.PROMPT_PATH.stem
+    app.state.prompt_path = shadow_config.SHADOW_PROMPT_PATH
+    app.state.prompt_version = app.state.prompt_path.stem
+    app.state.policy = shadow_config.SHADOW_LLM_POLICY
+    app.state.tfidf_threshold = shadow_config.SHADOW_TFIDF_THRESHOLD
     app.state.classifier = None
     app.state.run_lock = Lock()
     app.state.tfidf = joblib.load(TFIDF_MODEL_PATH) if TFIDF_MODEL_PATH.is_file() else None
@@ -81,7 +85,8 @@ app = FastAPI(lifespan=lifespan)
 def health(request: Request) -> dict:
     state = request.app.state
     return {"status": "ok", "model": state.model, "prompt_version": state.prompt_version,
-            "tfidf_loaded": state.tfidf is not None, "db": state.db}
+            "tfidf_loaded": state.tfidf is not None, "db": state.db,
+            "policy": state.policy, "tfidf_threshold": state.tfidf_threshold}
 
 
 def _tfidf_prediction(model, text: str) -> tuple[str | None, float | None]:
@@ -95,7 +100,7 @@ def _tfidf_prediction(model, text: str) -> tuple[str | None, float | None]:
 def _classify(state, issue: GitHubIssue, template_label: str | None, text: str) -> dict:
     try:
         if state.classifier is None:
-            state.classifier = LLMClassifier()
+            state.classifier = LLMClassifier(prompt_path=state.prompt_path)
         return state.classifier.classify({
             "number": issue.number, "title": issue.title, "body": issue.body,
             "template_label": template_label, "text_component": text,
@@ -106,13 +111,15 @@ def _classify(state, issue: GitHubIssue, template_label: str | None, text: str) 
 
 def _save_prediction(
     state, issue: GitHubIssue, fetched_at: datetime, template_label: str | None, result: dict,
-    tfidf_component: str | None = None, tfidf_proba: float | None = None,
+    route: str, tfidf_component: str | None, tfidf_proba: float | None,
 ) -> None:
+    component = result.get("component")
     shadow_store.upsert_prediction(
         issue.number, state.model, state.prompt_version,
         status=result["status"], created_at=issue.created_at, fetched_at=fetched_at,
         title=issue.title, url=issue.html_url, form_label=template_label,
-        component_pred=result.get("component"), form_type_guess=result.get("form_type_guess"),
+        route=route, final_component=component, tfidf_threshold=state.tfidf_threshold, policy=state.policy,
+        component_pred=component if route == "llm" else None, form_type_guess=result.get("form_type_guess"),
         misfiled_pred=result.get("is_misfiled"), confidence=result.get("confidence"),
         needs_human=result.get("needs_human"), tfidf_component=tfidf_component, tfidf_proba=tfidf_proba,
         latency_ms=result.get("latency_ms"), prompt_tokens=result.get("prompt_tokens"),
@@ -131,9 +138,11 @@ def shadow_run(payload: RunPayload, request: Request) -> dict:
 
 def _run_predictions(state, payload: RunPayload, fetched_at: datetime) -> dict:
     run_id = shadow_store.start_run()
-    counts = {"n_seen": len(payload.issues), "n_new": 0, "n_predicted": 0, "n_skipped_quota": 0}
+    counts = {"n_seen": len(payload.issues), "n_new": 0, "n_predicted": 0,
+              "n_skipped_quota": 0, "n_quota_fallback": 0}
     n_errors = 0
     error = None
+    quota_exhausted = False
     try:
         unique_issues = {}
         for issue in payload.issues:
@@ -142,27 +151,40 @@ def _run_predictions(state, payload: RunPayload, fetched_at: datetime) -> dict:
         candidates = [issue for issue in unique_issues.values()
                       if not shadow_store.has_ok_prediction(issue.number, state.model, state.prompt_version)]
         counts["n_new"] = len(candidates)
-        for index, issue in enumerate(candidates[:payload.max_predict]):
+        for issue in candidates[:payload.max_predict]:
             # A newly opened issue carries its form label. On older issues it may have been edited.
             template_label = type_of(issue.label_names)
             text = component_text(issue.title, issue.body)
-            try:
-                result = _classify(state, issue, template_label, text)
-            except QuotaExhausted:
-                error = "quota_exhausted"
-                for remaining in candidates[index:]:
-                    _save_prediction(state, remaining, fetched_at, type_of(remaining.label_names),
-                                     {"status": "skipped_quota", "error": error})
-                    counts["n_skipped_quota"] += 1
-                break
+            tfidf_component, tfidf_proba = _tfidf_prediction(state.tfidf, text)
+            use_llm = state.policy == "llm_all" or (
+                state.policy == "hybrid" and (tfidf_proba is None or tfidf_proba < state.tfidf_threshold)
+            )
+            route = "llm" if use_llm else "tfidf"
+            result = None
+            if use_llm and not quota_exhausted:
+                try:
+                    result = _classify(state, issue, template_label, text)
+                except QuotaExhausted:
+                    quota_exhausted = True
+                    error = "quota_exhausted"
 
-            _save_prediction(state, issue, fetched_at, template_label, result,
-                             *_tfidf_prediction(state.tfidf, text))
+            if result is None:
+                if tfidf_component is None:
+                    result = {"status": "error",
+                              "error": "quota_exhausted" if use_llm else "tfidf_model_unavailable"}
+                else:
+                    result = {"status": "ok", "component": tfidf_component}
+                    if use_llm:
+                        route = "tfidf_quota_fallback"
+                        counts["n_quota_fallback"] += 1
+
+            _save_prediction(state, issue, fetched_at, template_label, result, route, tfidf_component, tfidf_proba)
             if result["status"] == "ok":
                 counts["n_predicted"] += 1
             else:
                 n_errors += 1
-                error = result.get("error") or "classification_failed"
+                if not quota_exhausted:
+                    error = result.get("error") or "classification_failed"
     except Exception as exc:
         error = type(exc).__name__
         raise
