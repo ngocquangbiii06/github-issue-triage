@@ -1,0 +1,43 @@
+{
+  "llm_dev": "reports\\llm_dev_runs\\component_v2__dev_combined.csv",
+  "min_coverage": 0.7,
+  "dev": {
+    "tfidf_only": {
+      "n": 108,
+      "coverage": 1.0,
+      "macro_f1_auto": 0.8430280246069719,
+      "accuracy_auto": 0.8611111111111112,
+      "macro_f1_all": 0.8430280246069719
+    },
+    "llm_only": {
+      "n": 108,
+      "coverage": 1.0,
+      "macro_f1_auto": 0.9140252573432298,
+      "accuracy_auto": 0.9166666666666666,
+      "macro_f1_all": 0.9140252573432298
+    },
+    "agree_or_human": {
+      "n": 108,
+      "coverage": 0.8425925925925926,
+      "macro_f1_auto": 0.9676822157434403,
+      "accuracy_auto": 0.967032967032967,
+      "macro_f1_all": 0.8708418725048535
+    },
+    "tfidf_threshold": {
+      "n": 108,
+      "coverage": 1.0,
+      "macro_f1_auto": 0.9521156753299611,
+      "accuracy_auto": 0.9537037037037037,
+      "macro_f1_all": 0.9521156753299611,
+      "threshold": 0.5
+    },
+    "tfidf_threshold_or_human": {
+      "n": 108,
+      "coverage": 0.75,
+      "macro_f1_auto": 0.966486059939205,
+      "accuracy_auto": 0.9753086419753086,
+      "macro_f1_all": 0.8082617865226561,
+      "threshold": 0.45
+    }
+  }
+}
