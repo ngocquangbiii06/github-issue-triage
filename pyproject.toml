@@ -3,17 +3,24 @@ name = "github-issue-triage"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.163.2",
     "fastjsonschema>=2.22.2",
+    "joblib>=1.6.0",
     "matplotlib>=3.11.2",
     "pandas>=3.1.1",
+    "psycopg[binary]>=3.3.9",
     "pyarrow>=26.0.1",
     "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.3",
     "requests>=2.34.2",
     "scikit-learn>=1.9.1",
+    "sqlalchemy>=2.1.9",
     "tabulate>=0.10.0",
+    "uvicorn>=0.54.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.28.1",
     "pytest>=9.2.0",
 ]
