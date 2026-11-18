@@ -19,6 +19,7 @@ import logging
 import math
 import os
 import random
+import re
 import tempfile
 import time
 from contextlib import suppress
@@ -39,7 +40,13 @@ class MissingAPIKey(ValueError):
 
 
 class QuotaExhausted(RuntimeError):
-    """Stop the caller's run instead of waiting for a daily quota reset."""
+    """Pause the caller's run when rate limits prevent further progress."""
+
+    def __init__(self, message: str = "", calls: list[dict] | None = None,
+                 rate_limit_headers: dict[str, str] | None = None):
+        super().__init__(message)
+        self.calls = calls or []
+        self.rate_limit_headers = rate_limit_headers
 
 
 def _schema() -> dict:
@@ -69,6 +76,14 @@ def _retry_after(value: str | None) -> float | None:
     return max(0.0, seconds) if math.isfinite(seconds) else None
 
 
+def _reset_seconds(value: str) -> float | None:
+    match = re.fullmatch(r"(?:([0-9]+)m)?([0-9]+(?:\.[0-9]+)?)s", value)
+    if match:
+        seconds = 60 * float(match[1] or 0) + float(match[2])
+        return seconds if math.isfinite(seconds) else None
+    return None
+
+
 class LLMClassifier:
     def __init__(
         self, model: str | None = None, prompt_path: str | Path | None = None,
@@ -92,6 +107,33 @@ class LLMClassifier:
             schema=self._schema_text,
         )
         self.prompt_hash = hashlib.sha256(self.prompt.encode()).hexdigest()
+        self._token_budget: tuple[int, float] | None = None
+
+    def _observe_rate_limit(self, response: requests.Response) -> dict[str, str]:
+        headers = {}
+        for key, value in response.headers.items():
+            name = key.lower()
+            if (name in ("x-ratelimit-limit-requests", "x-ratelimit-limit-tokens")
+                    or name.startswith(("x-ratelimit-remaining-", "x-ratelimit-reset-"))):
+                headers[name] = value
+        remaining = headers.get("x-ratelimit-remaining-tokens", "")
+        reset = _reset_seconds(headers.get("x-ratelimit-reset-tokens", ""))
+        if remaining.isascii() and remaining.isdecimal() and reset is not None:
+            self._token_budget = (int(remaining), time.monotonic() + reset)
+        return headers
+
+    def _wait_for_tokens(self, payload: dict) -> None:
+        if self._token_budget is None:
+            return
+        remaining, deadline = self._token_budget
+        # Approximate input tokens from the serialized request plus the completion budget.
+        estimated = math.ceil(len(json.dumps(payload, ensure_ascii=False).encode()) / 3)
+        estimated += config.MAX_COMPLETION_TOKENS
+        wait = deadline - time.monotonic()
+        if wait <= 0 or remaining < estimated:
+            self._token_budget = None
+            if wait > 0:
+                time.sleep(wait)
 
     def _validate(self, value: object) -> dict:
         self._validate_schema(value)
@@ -137,6 +179,7 @@ class LLMClassifier:
     def _result(
         self, issue: dict, prediction: dict | None, calls: list[dict], *,
         cache_hit: bool = False, error: str | None = None,
+        rate_limit_headers: dict[str, str] | None = None,
     ) -> dict:
         original_type = issue.get("template_label")
         if original_type not in ("bug", "enhancement"):
@@ -154,7 +197,8 @@ class LLMClassifier:
             "latency_ms": sum(call["latency_ms"] for call in calls),
             "prompt_tokens": sum(call["prompt_tokens"] or 0 for call in calls),
             "completion_tokens": sum(call["completion_tokens"] or 0 for call in calls),
-            "retries": max(0, len(calls) - 1), "calls": calls,
+            "retries": calls[-1]["retry"] if calls else 0, "calls": calls,
+            "rate_limit_headers": rate_limit_headers,
         }
         if error:
             result["error"] = error
@@ -187,7 +231,10 @@ class LLMClassifier:
             raise ValueError("RESPONSE_FORMAT must be json_schema or json_object.")
         calls = []
         error = "invalid_response"
-        for attempt in range(config.MAX_RETRIES + 1):
+        rate_limit_headers = None
+        rate_limit_retries = 0
+        attempt = 0
+        while attempt <= config.MAX_RETRIES:
             payload = {
                 "model": self.model, "messages": list(messages),
                 "response_format": response_format,
@@ -195,6 +242,7 @@ class LLMClassifier:
             }
             if config.REASONING_EFFORT is not None:
                 payload["reasoning_effort"] = config.REASONING_EFFORT
+            self._wait_for_tokens(payload)
             started = time.perf_counter()
             response = None
             envelope = None
@@ -223,14 +271,24 @@ class LLMClassifier:
                 calls.append(record)
                 logger.info("LLM call number=%s model=%s metrics=%s", number, self.model, record)
 
-            delay = None
+            if response is not None:
+                rate_limit_headers = self._observe_rate_limit(response)
             if response is None:
                 pass  # Transport failure: retry with backoff.
             elif response.status_code == 429:
                 error = "rate_limited"
                 delay = _retry_after(response.headers.get("Retry-After"))
-                if delay is not None and delay > config.QUOTA_RETRY_AFTER_SECONDS:
-                    raise QuotaExhausted("Groq quota exhausted; stop this run.")
+                if (rate_limit_headers.get("x-ratelimit-remaining-requests") == "0"
+                        or (delay is not None and delay > config.QUOTA_RETRY_AFTER_SECONDS)):
+                    raise QuotaExhausted("Groq quota exhausted; stop this run.", calls, rate_limit_headers)
+                if delay is not None:
+                    if rate_limit_retries >= config.MAX_RATE_LIMIT_RETRIES:
+                        raise QuotaExhausted(
+                            "Groq rate limit did not clear; pause this run.", calls, rate_limit_headers,
+                        )
+                    rate_limit_retries += 1
+                    time.sleep(delay)
+                    continue
             elif 500 <= response.status_code <= 599:
                 error = "server_error"
             elif not 200 <= response.status_code <= 299:
@@ -245,13 +303,13 @@ class LLMClassifier:
                     # Never echo the invalid content: it may contain instructions or secrets.
                     messages = [*messages[:2], {"role": "user", "content":
                         "Return valid JSON only. Required schema: " + self._schema_text}]
-                    if attempt < config.MAX_RETRIES:
-                        continue
-                    break
+                    attempt += 1
+                    continue
                 self._write_cache(path, input_hash, prediction)
-                return self._result(issue, prediction, calls)
+                return self._result(issue, prediction, calls, rate_limit_headers=rate_limit_headers)
             if attempt < config.MAX_RETRIES:
-                if delay is None:
-                    delay = 2 ** attempt + random.uniform(0, 1)
-                time.sleep(delay)
-        return self._result(issue, None, calls, error=error)
+                time.sleep(2 ** attempt + random.uniform(0, 1))
+            attempt += 1
+        if error == "rate_limited":
+            raise QuotaExhausted("Groq rate limit did not clear; pause this run.", calls, rate_limit_headers)
+        return self._result(issue, None, calls, error=error, rate_limit_headers=rate_limit_headers)

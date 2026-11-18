@@ -140,9 +140,54 @@ def test_misfiled_uses_original_form(monkeypatch, tmp_path, issue, label, form, 
 def test_429_uses_retry_after(monkeypatch, tmp_path, issue):
     classifier, post = client(monkeypatch, tmp_path, [
         response(status=429, headers={"Retry-After": "7.5"}), success()])
-    assert classifier.classify(issue)["retries"] == 1
+    result = classifier.classify(issue)
+    assert result["retries"] == 0
+    assert [call["retry"] for call in result["calls"]] == [0, 0]
     llm.time.sleep.assert_called_once_with(7.5)
     assert post.call_count == 2
+
+
+@pytest.mark.parametrize(("reset", "seconds"), [("2.332s", 2.332), ("1m26.4s", 86.4)])
+def test_token_budget_waits_before_next_uncached_request(monkeypatch, tmp_path, issue, reset, seconds):
+    headers = {"X-RateLimit-Remaining-Tokens": "1", "X-RateLimit-Reset-Tokens": reset,
+               "X-RateLimit-Limit-Tokens": "8000", "Authorization": "do-not-record"}
+    classifier, post = client(monkeypatch, tmp_path, [
+        response(json.dumps(prediction()), headers=headers), success()])
+    monkeypatch.setattr(llm.time, "monotonic", lambda: 100.0)
+    result = classifier.classify(issue)
+    assert result["rate_limit_headers"] == {
+        "x-ratelimit-remaining-tokens": "1", "x-ratelimit-reset-tokens": reset,
+        "x-ratelimit-limit-tokens": "8000",
+    }
+    assert classifier.classify(issue)["rate_limit_headers"] is None
+    llm.time.sleep.assert_not_called()
+    classifier.classify({**issue, "number": 8})
+    llm.time.sleep.assert_called_once()
+    assert llm.time.sleep.call_args.args[0] == pytest.approx(seconds)
+    assert post.call_count == 2
+
+
+def test_short_rate_limit_retry_preserves_json_retry_budget(monkeypatch, tmp_path, issue):
+    classifier, post = client(monkeypatch, tmp_path, [
+        response("broken JSON"), response(status=429, headers={"Retry-After": "1"}),
+        response("broken JSON"), success(),
+    ])
+    result = classifier.classify(issue)
+    assert result["status"] == "ok"
+    assert result["retries"] == 2
+    assert post.call_count == 4
+
+
+def test_daily_quota_detected_from_request_budget(monkeypatch, tmp_path, issue):
+    classifier, post = client(monkeypatch, tmp_path, [
+        response(status=429, headers={"Retry-After": "2", "X-RateLimit-Remaining-Requests": "0"}),
+    ])
+    with pytest.raises(llm.QuotaExhausted) as exc:
+        classifier.classify(issue)
+    assert exc.value.rate_limit_headers == {"x-ratelimit-remaining-requests": "0"}
+    assert exc.value.calls[-1]["http_status"] == 429
+    assert post.call_count == 1
+    llm.time.sleep.assert_not_called()
 
 
 def test_429_http_date(monkeypatch, tmp_path, issue):
@@ -164,9 +209,7 @@ def test_daily_quota_raises_without_sleep(monkeypatch, tmp_path, issue):
 
 
 @pytest.mark.parametrize("failure", [
-    response(status=429), response(status=503), requests.Timeout("secret-response"),
-    response(status=429, headers={"Retry-After": "invalid"}),
-    response(status=429, headers={"Retry-After": "NaN"}),
+    response(status=503), requests.Timeout("secret-response"),
 ])
 def test_transient_failures_backoff_and_stop(monkeypatch, tmp_path, issue, failure):
     classifier, post = client(monkeypatch, tmp_path, [failure] * 3)
@@ -179,6 +222,16 @@ def test_transient_failures_backoff_and_stop(monkeypatch, tmp_path, issue, failu
     assert [c.args[0] for c in llm.time.sleep.call_args_list] == [1.25, 2.25]
     assert post.call_count == 3
     assert "secret-response" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("headers", [{}, {"Retry-After": "invalid"}, {"Retry-After": "NaN"}])
+def test_persistent_429_without_usable_retry_after_pauses(monkeypatch, tmp_path, issue, headers):
+    classifier, post = client(monkeypatch, tmp_path, [response(status=429, headers=headers)] * 3)
+    monkeypatch.setattr(llm.random, "uniform", lambda a, b: 0.25)
+    with pytest.raises(llm.QuotaExhausted) as exc:
+        classifier.classify(issue)
+    assert len(exc.value.calls) == post.call_count == 3
+    assert [call.args[0] for call in llm.time.sleep.call_args_list] == [1.25, 2.25]
 
 
 def test_permanent_http_error_is_sanitized(monkeypatch, tmp_path, issue, caplog):
