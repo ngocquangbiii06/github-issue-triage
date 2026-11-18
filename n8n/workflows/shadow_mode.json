@@ -1,0 +1,202 @@
+{
+  "name": "Streamlit issue triage shadow mode",
+  "nodes": [
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d01",
+      "name": "Every 30 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0],
+      "parameters": {
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 30 }] }
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d02",
+      "name": "Read recent issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 0],
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.github.com/repos/streamlit/streamlit/issues?state=all&sort=created&direction=desc&per_page=50",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": { "redirect": { "followRedirects": false } },
+          "response": { "response": { "fullResponse": true, "responseFormat": "json" } }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "github-read-only", "name": "GitHub Read Only" }
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d03",
+      "name": "Run shadow predictions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.PREDICTOR_URL || 'http://localhost:8000') + '/shadow/run' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { issues: $json.body, max_predict: 20 } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d04",
+      "name": "Daily ground truth refresh",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 300],
+      "parameters": {
+        "rule": { "interval": [{ "field": "days", "daysInterval": 1, "triggerAtHour": 0 }] }
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d05",
+      "name": "Find pending issues",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [240, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ ($env.PREDICTOR_URL || 'http://localhost:8000') + '/shadow/pending_ground_truth?limit=50' }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d06",
+      "name": "Split pending issues",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [480, 300],
+      "parameters": {
+        "fieldToSplitOut": "issue_numbers",
+        "options": { "destinationFieldName": "issue_number" }
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d07",
+      "name": "Process one issue at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [720, 300],
+      "parameters": { "batchSize": 1, "options": {} }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d08",
+      "name": "Read issue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 400],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/streamlit/streamlit/issues/' + $json.issue_number }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": { "redirect": { "followRedirects": false } },
+          "response": { "response": { "responseFormat": "json" } }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "github-read-only", "name": "GitHub Read Only" }
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d09",
+      "name": "Read issue events",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1200, 400],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'https://api.github.com/repos/streamlit/streamlit/issues/' + $json.number + '/events?per_page=100' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "redirect": { "redirect": { "followRedirects": false } },
+          "response": { "response": { "fullResponse": true, "responseFormat": "json" } },
+          "pagination": {
+            "pagination": {
+              "paginationMode": "responseContainsNextURL",
+              "nextURL": "={{ ($response.headers.link || '').match(/<(https:\\/\\/api\\.github\\.com\\/[^>]+)>;\\s*rel=\"next\"/)?.[1] || '' }}",
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !/<https:\\/\\/api\\.github\\.com\\/[^>]+>;\\s*rel=\"next\"/.test($response.headers.link || '') }}"
+            }
+          }
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "github-read-only", "name": "GitHub Read Only" }
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d0a",
+      "name": "Collect event pages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1440, 400],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const issue = $('Read issue').itemMatching(0).json;\nconst events = $input.all().flatMap(item => item.json.body);\nreturn [{ json: { issues: [issue], events: { [issue.number]: events } } }];"
+      }
+    },
+    {
+      "id": "a58d1890-5993-4699-b930-39fb09c25d0b",
+      "name": "Update predictor ground truth",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, 400],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ ($env.PREDICTOR_URL || 'http://localhost:8000') + '/shadow/ground_truth' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Every 30 minutes": {
+      "main": [[{ "node": "Read recent issues", "type": "main", "index": 0 }]]
+    },
+    "Read recent issues": {
+      "main": [[{ "node": "Run shadow predictions", "type": "main", "index": 0 }]]
+    },
+    "Daily ground truth refresh": {
+      "main": [[{ "node": "Find pending issues", "type": "main", "index": 0 }]]
+    },
+    "Find pending issues": {
+      "main": [[{ "node": "Split pending issues", "type": "main", "index": 0 }]]
+    },
+    "Split pending issues": {
+      "main": [[{ "node": "Process one issue at a time", "type": "main", "index": 0 }]]
+    },
+    "Process one issue at a time": {
+      "main": [[], [{ "node": "Read issue", "type": "main", "index": 0 }]]
+    },
+    "Read issue": {
+      "main": [[{ "node": "Read issue events", "type": "main", "index": 0 }]]
+    },
+    "Read issue events": {
+      "main": [[{ "node": "Collect event pages", "type": "main", "index": 0 }]]
+    },
+    "Collect event pages": {
+      "main": [[{ "node": "Update predictor ground truth", "type": "main", "index": 0 }]]
+    },
+    "Update predictor ground truth": {
+      "main": [[{ "node": "Process one issue at a time", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "active": false
+}
