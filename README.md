@@ -49,7 +49,7 @@ The snapshot contains closed issues from `streamlit/streamlit`. The dataset send
 
 ## Finding 1 — Issue forms leak type labels
 
-Streamlit's bug and feature request forms apply different type labels and insert different headings. The full-text model scored higher on historical type prediction, while the title-and-summary model caught more wrong-form issues. [Historical benchmark](reports/results_baseline.json)
+The project first tried to predict issue type (bug vs. feature). Streamlit's bug and feature request forms apply a type label automatically and insert different headings, so the "label" mostly records which form the reporter picked. Copying the form label already scores 0.859 macro-F1; a full-text TF-IDF model reaches 0.870 by learning the form headings, and neither catches a single wrong-form issue. Removing the headings (title and summary only) lowers the score but catches 3 of 8 wrong-form issues. We therefore switched the main task to component routing and kept wrong-form detection as a side task. [Historical benchmark](reports/results_baseline.json)
 
 <!-- AUTO:type_finding -->
 Historical test issues: 187.
@@ -93,53 +93,74 @@ The figures show the dataset split, label provenance, and model evaluation resul
 
 ![TF-IDF confusion matrix](reports/figures/confusion_tfidf.png)
 
+![LLM confusion matrix](reports/figures/confusion_llm.png)
+
 ![Dev prompt runs](reports/figures/dev_prompt_runs.png)
 <!-- /AUTO:figures -->
 
 ### Component routing
 
 <!-- AUTO:component_results -->
-_Chưa đo (kết quả test LLM chưa hoàn tất)._
-
 | Model | Test issues | Dev CV macro-F1 | Test macro-F1 | Test accuracy | Local mean (ms/issue) | API p50 (ms) | API p95 (ms) | Cost (USD) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Majority | 257 | 0.054 | 0.056 | 0.245 | 0.002 | n/a | n/a | n/a |
 | TF-IDF + LR | 257 | 0.798 | 0.771 | 0.809 | 0.409 | n/a | n/a | n/a |
+| Groq LLM | 257 | n/a | 0.867 | 0.891 | n/a | 1587.423 | 9244.290 | 0 |
 
 | Component group | Baseline dev | Baseline test | TF-IDF F1 | LLM F1 |
 | --- | --- | --- | --- | --- |
-| `data_display` | 208 | 43 | 0.918 | n/a |
-| `charts_media` | 145 | 25 | 0.698 | n/a |
-| `input_widgets` | 284 | 63 | 0.855 | n/a |
-| `layout_navigation` | 184 | 36 | 0.817 | n/a |
-| `text_status_theming` | 119 | 35 | 0.795 | n/a |
-| `runtime_state` | 113 | 16 | 0.538 | n/a |
-| `platform_integration` | 172 | 39 | 0.775 | n/a |
+| `data_display` | 208 | 43 | 0.918 | 0.964 |
+| `charts_media` | 145 | 25 | 0.698 | 0.846 |
+| `input_widgets` | 284 | 63 | 0.855 | 0.946 |
+| `layout_navigation` | 184 | 36 | 0.817 | 0.917 |
+| `text_status_theming` | 119 | 35 | 0.795 | 0.845 |
+| `runtime_state` | 113 | 16 | 0.538 | 0.710 |
+| `platform_integration` | 172 | 39 | 0.775 | 0.842 |
 <!-- /AUTO:component_results -->
+
+The LLM ran once on the held-out test set with the prompt, model, and ensemble threshold frozen beforehand ([frozen config](reports/frozen_test_config.json)). Groq's free tier cost $0; at Groq's list price the 257 test issues (395,451 prompt and 21,196 completion tokens, retries included) would cost about $0.036.
+
+| Comparison on 257 test issues | Macro-F1 diff | 95% CI (paired bootstrap) | McNemar p |
+| --- | --- | --- | --- |
+| LLM − TF-IDF | +0.096 | [+0.033, +0.163] | 0.003 |
+| Hybrid − TF-IDF | +0.094 | [+0.050, +0.144] | <0.001 |
+| LLM − Hybrid | +0.002 | [-0.041, +0.047] | 1.000 |
+
+**Hybrid routing** uses TF-IDF first and calls the LLM only when the TF-IDF probability is below 0.5, a threshold chosen on dev and frozen. It sent 82 of 257 issues (31.9%) to the LLM and scored 0.865 macro-F1, statistically indistinguishable from calling the LLM on every issue. The shadow workflow uses this policy. An **agree-or-human** policy, which auto-routes only when both models agree, automated 80.2% of issues at 0.947 accuracy and left 19.8% for a person. Sources: [significance check](reports/significance.md), [ensemble results](reports/results_ensemble.json), [full comparison](reports/comparison.md).
+
+On the 242 test issues whose labels were all confirmed as applied by a person, the scores barely change (LLM 0.859, TF-IDF 0.782 macro-F1).
 
 ### Wrong-form detection
 
 The baseline uses eligible issues with both a form label and a human type label. The LLM evaluation uses eligible issues from the component test set, so check the sample counts before comparing scores.
 
 <!-- AUTO:misfiled_results -->
-_Chưa đo (kết quả test LLM chưa hoàn tất)._
-
 | Model | Test issues | Actual positives | Precision | Recall | F1 |
 | --- | --- | --- | --- | --- | --- |
 | Never flag | 520 | 17 | 0.000 | 0.000 | 0.000 |
 | TF-IDF + LR | 520 | 17 | 0.057 | 0.412 | 0.101 |
+| Groq LLM | 237 | 10 | 0.111 | 0.300 | 0.162 |
 <!-- /AUTO:misfiled_results -->
 
 ## Error analysis
 
-The generated [error analysis](reports/error_analysis.md) will show confusion matrices, misclassifications, and cases both models missed once evaluation is complete.
+The [error analysis](reports/error_analysis.md) lists all 28 LLM errors, with confusion matrices and reviewer notes. The main patterns:
+
+- **Self-reported LLM confidence is not usable for routing.** Every test prediction had confidence ≥ 0.6, and the median wrong prediction still reported 0.9, so the LLM never asked for review. Routing therefore relies on TF-IDF probability or agreement between the two models.
+- **Most shared errors sit between two groups.** In 15 of the 28 LLM errors, TF-IDF was also wrong. Typical cases are crashes or connection problems that straddle `runtime_state` and `platform_integration`, and elements inside containers: `st.pdf` inside `st.expander` is labeled media, while a checkbox margin inside a container is labeled layout.
+- **About six errors contradict the prompt's own command list**, for example `st.metric` → text and `st.logo` → layout. This is an instruction-following limit of `gpt-oss-20b` at low reasoning effort. A larger model might fix it but was not tested, because the test configuration was frozen.
+- A few ground-truth labels look questionable, for example a `st.segmented_control` bug labeled as platform. Labels were not edited after seeing test results.
 
 ## Shadow mode
 
 The scheduled workflow fetches new issues, records component and wrong-form predictions, and checks for human labels later. The [local setup guide](scripts/run_local_shadow.md) covers the SQLite workflow.
 
+So far the Docker Compose stack has recorded 10 predictions on new issues: 7 handled by TF-IDF and 3 sent to the LLM by the hybrid policy, across 16 scheduled runs on 2026-11-18. The stack then stopped for about a day when the host restarted. None of the 10 issues has a human component label yet, so shadow agreement is **not measured**; it needs more days of running.
+
 <!-- AUTO:shadow -->
-_Chưa đo (thiếu reports/shadow_mode.md)._
+[Shadow mode report](reports/shadow_mode.md)
+
+10 issue
 <!-- /AUTO:shadow -->
 
 ## Limitations
@@ -162,9 +183,13 @@ _Chưa đo (thiếu reports/shadow_mode.md)._
 | Question | Evidence |
 | --- | --- |
 | How much do issue forms influence type prediction? | Measured on the historical snapshot. See Finding 1. |
-| Who applies the ground-truth labels? | Measured from label events. See Finding 2 and the generated provenance report when available. |
-| How well do component routing and wrong-form detection work? | See Results for report-backed scores and sources awaiting measurement. |
-| How often do shadow predictions agree with human labels? | See the shadow report when it has predictions with ground truth. |
+| Who applies the ground-truth labels? | Measured from label events. See Finding 2 and the [provenance report](reports/label_provenance.md). |
+| How well does component routing work on held-out issues? | Measured once on 257 test issues (TF-IDF 0.771, LLM 0.867, hybrid 0.865 macro-F1), with bootstrap CIs. |
+| Does a cheaper hybrid match the LLM? | Measured on the test set: 31.9% of issues sent to the LLM, no significant loss. |
+| Latency and cost | Measured: API p50 1.6 s, p95 9.2 s including rate-limit retries; $0 on the free tier, about $0.036 at list price. |
+| Wrong-form detection | Measured, but with only 10–17 positives per test set, so the scores are unstable. |
+| How often do shadow predictions agree with human labels on new issues? | Not yet measured: 10 shadow predictions so far, none with a human label yet. |
+| Would a larger model or higher reasoning effort fix the prompt-rule errors? | Not measured (test configuration frozen). |
 | Does this reduce maintainer workload? | Not measured. |
 
 ## Reproduce
@@ -181,13 +206,16 @@ uv run python src/baseline_misfiled.py
 uv run python src/make_readme_tables.py
 ```
 
-Once the LLM evaluation scripts are available, tune on dev with your sample size, prompt path, and model. Use the chosen prompt and model for the held-out run and keep both fixed when resuming.
+Tune the prompt on dev only. The test run locks its prompt and model in `reports/llm_test_lock.json` and resumes after quota errors without changing them. The commands below reproduce the reported run.
 
 ```sh
-uv run python src/eval_llm.py --split dev --limit <sample-size> --prompt <prompt-path> --model <model>
-uv run python src/eval_llm.py --split test --prompt <prompt-path> --model <model>
+uv run python src/eval_llm.py --split dev --limit <sample-size> --prompt prompts/component_v2.md --model openai/gpt-oss-20b
+uv run python src/eval_llm.py --split test --prompt prompts/component_v2.md --model openai/gpt-oss-20b
+uv run python src/ensemble.py --llm-dev reports/llm_dev_runs/component_v2__dev_combined.csv
 uv run python src/compare.py
+uv run python src/significance.py
 uv run python src/error_analysis.py
+uv run python src/make_figures.py
 uv run python src/make_readme_tables.py
 ```
 

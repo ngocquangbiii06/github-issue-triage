@@ -39,5 +39,66 @@
       "macro_f1_all": 0.8082617865226561,
       "threshold": 0.45
     }
+  },
+  "test_primary_policy": "tfidf_threshold",
+  "test": {
+    "tfidf_only": {
+      "n": 257,
+      "coverage": 1.0,
+      "macro_f1_auto": 0.770788293039041,
+      "accuracy_auto": 0.8093385214007782,
+      "macro_f1_all": 0.770788293039041
+    },
+    "llm_only": {
+      "n": 257,
+      "coverage": 1.0,
+      "macro_f1_auto": 0.8670379248091046,
+      "accuracy_auto": 0.8910505836575876,
+      "macro_f1_all": 0.8670379248091046,
+      "raw": {
+        "n": 257,
+        "coverage": 1.0,
+        "macro_f1_auto": 0.8670379248091046,
+        "accuracy_auto": 0.8910505836575876,
+        "macro_f1_all": 0.8670379248091046
+      }
+    },
+    "agree_or_human": {
+      "n": 257,
+      "coverage": 0.8015564202334631,
+      "macro_f1_auto": 0.9145524171339471,
+      "accuracy_auto": 0.9466019417475728,
+      "macro_f1_all": 0.7962387606353135,
+      "raw": {
+        "n": 257,
+        "coverage": 0.8015564202334631,
+        "macro_f1_auto": 0.9145524171339471,
+        "accuracy_auto": 0.9466019417475728,
+        "macro_f1_all": 0.7962387606353135
+      }
+    },
+    "tfidf_threshold": {
+      "n": 257,
+      "coverage": 1.0,
+      "macro_f1_auto": 0.8648704952772065,
+      "accuracy_auto": 0.8910505836575876,
+      "macro_f1_all": 0.8648704952772065,
+      "raw": {
+        "n": 257,
+        "coverage": 1.0,
+        "macro_f1_auto": 0.8648704952772065,
+        "accuracy_auto": 0.8910505836575876,
+        "macro_f1_all": 0.8648704952772065
+      },
+      "threshold": 0.5
+    },
+    "tfidf_threshold_or_human": {
+      "n": 257,
+      "coverage": 0.7315175097276264,
+      "macro_f1_auto": 0.8434211291354148,
+      "accuracy_auto": 0.8882978723404256,
+      "macro_f1_all": 0.7045073548213943,
+      "threshold": 0.45
+    }
   }
 }

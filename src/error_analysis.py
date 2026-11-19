@@ -64,6 +64,10 @@ def main(reports_dir: Path = REPORTS) -> int:
     try:
         llm, baseline, pairs = load_component_results(reports_dir)
         report = render_error_analysis(llm, baseline, pairs, hashes=source_hashes(reports_dir))
+        notes = reports_dir / "error_analysis_notes.md"
+        if notes.is_file():
+            # Hand-written reviewer commentary lives in its own file so regenerating keeps it.
+            report += "\n" + notes.read_text(encoding="utf-8").strip() + "\n"
         (reports_dir / "error_analysis.md").write_text(report, encoding="utf-8")
     except (KeyError, ValueError, OSError) as exc:
         print(exc, file=sys.stderr)

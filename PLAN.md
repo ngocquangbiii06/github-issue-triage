@@ -59,11 +59,11 @@ Bài toán chính = **component group**: gộp 110 nhãn `feature:*` (chỉ nhã
 |---|---|---|---|
 | 01 | `tasks/01-fetch-more.md` — lấy ~3.000 issue đóng, resume được, metadata, test offline | Codex code, Claude chạy thật | ✅ commit bfaea6e |
 | — | Điểm dừng: chốt bài toán → component group (xem Quyết định) | chủ project | ✅ |
-| 02 | `tasks/02-component-dataset-baseline.md` — dataset component, nguồn gốc nhãn, baseline TF-IDF, baseline misfiled, đổi classifier sang component | Codex | 🔄 đang giao |
+| 02 | `tasks/02-component-dataset-baseline.md` — dataset component, nguồn gốc nhãn, baseline TF-IDF, baseline misfiled, đổi classifier sang component | Codex | ✅ |
 | 03 | `tasks/03-llm-classifier.md` — client Groq: JSON schema, retry, cache, needs_human | Codex | ✅ commit 9a2062a (chưa chạy API thật) |
-| 04 | `tasks/04-llm-eval.md` — chỉnh prompt trên dev, khoá test chạy 1 lần, so F1/chi phí/độ trễ | Codex code, Claude chạy thật | ⏳ |
-| 05 | `tasks/05-shadow-mode.md` — predictor API + n8n workflow + Postgres, docker-compose, chỉ đọc GitHub | Codex | ⏳ |
-| 06 | `tasks/06-readme-demo.md` — README (sơ đồ, kết quả thật, phân tích lỗi, hạn chế), script demo | Codex + Claude | ⏳ |
+| 04 | `tasks/04-llm-eval.md` — chỉnh prompt trên dev, khoá test chạy 1 lần, so F1/chi phí/độ trễ | Codex code, Claude chạy thật | ✅ test xong 2026-11-19 |
+| 05 | `tasks/05-shadow-mode.md` — predictor API + n8n workflow + Postgres, docker-compose, chỉ đọc GitHub | Codex | ✅ đang chạy, N=10 |
+| 06 | `tasks/06-readme-demo.md` — README (sơ đồ, kết quả thật, phân tích lỗi, hạn chế), script demo | Codex + Claude | ✅ số thật đã điền |
 
 Spec task sau có thể được chỉnh khi có kết quả task trước (vd. K area, chọn model Groq).
 
@@ -86,3 +86,10 @@ Spec task sau có thể được chỉnh khi có kết quả task trước (vd. 
   - Hạn mức token/ngày thật: ~320K token đã dùng trước khi bị chặn (không có header TPD).
   - Tiếp theo: chọn prompt → chạy test 1 lần (`eval_llm.py --split test --prompt ...`, resume được) → `ensemble.py`, `compare.py`, `error_analysis.py`, `make_readme_tables.py` → shadow mode chạy thật.
   - Nếu Claude hết lượt giữa task 02: chạy `uv run pytest tests -q -p no:cacheprovider`, rồi 4 lệnh "Người review chạy thật" trong spec, kiểm tra số trong `reports/` khớp với dữ liệu, sau đó commit.
+- 2026-11-19: **TEST LLM XONG (257/257)**. Vòng lặp nền chết đêm 18/11 ở 75/257 (`fork: Resource temporarily unavailable` trên Git Bash) và Docker stack cũng dừng (exit 255) → chạy lại, xong trong ~20 phút khi quota đầy.
+  - Kết quả test (đo 1 lần, cấu hình khoá): TF-IDF 0,771 / LLM 0,867 / hybrid t=0,50 0,865 macro-F1 (hybrid gọi LLM 82/257 = 31,9%). Bootstrap ghép cặp LLM−TF-IDF +0,096 [+0,033; +0,163], McNemar p=0,003; LLM−hybrid +0,002 [−0,041; +0,047]. agree_or_human: tự động 80,2%, accuracy 0,947. Sensitivity (242 issue nhãn người xác nhận): LLM 0,859, TF-IDF 0,782. Misfiled LLM P 0,111/R 0,300 (10 dương, không ổn định).
+  - LLM confidence không hiệu chỉnh: 257/257 ≥ 0,6, ca sai trung vị 0,9 → needs_human không bật lần nào.
+  - Đã chạy `ensemble.py`, `compare.py`, `significance.py` (mới), `error_analysis.py` (+ nhận xét tay ở `reports/error_analysis_notes.md`, tự gộp khi chạy lại), `make_figures.py`, `make_readme_tables.py`. README + `scripts/demo.md` đã có số thật. 165 test pass.
+  - Shadow: 10 dự đoán (7 tfidf, 3 llm), 0 có nhãn người → agreement CHƯA ĐO. Stack đã bật lại 2026-11-19 ~13:50Z; để chạy thêm vài ngày rồi `docker compose exec -T predictor python src/shadow_report.py --stdout > reports/shadow_mode.md` + `make_readme_tables.py`.
+  - Còn lại (tuỳ chọn): GitHub token read-only cho n8n; chờ shadow có ground truth; không push khi chủ project chưa cho phép.
+

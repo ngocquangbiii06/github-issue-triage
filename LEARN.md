@@ -188,3 +188,20 @@ Quy tắc mặc định giữ lại các nhãn `feature:*` có `actor` bị thi�
 
 **4. Trong shadow mode, `config_hash` và việc thống nhất `needs_human` giải quyết vấn đề gì?**
 Trước đây khóa dự đoán chỉ gồm `(issue_number, model, prompt_version)` nên đổi nội dung file prompt, policy, ngưỡng TF-IDF hay model TF-IDF vẫn tái sử dụng hàng `ok` cũ và trộn lẫn kết quả giữa các cấu hình; thêm `config_hash` vào bảng `predictions` và `has_ok_prediction` giúp tự động chạy lại khi cấu hình thay đổi. Đồng thời, thống nhất `needs_human=True` thành bỏ trống `final_component` (chỉ giữ đề xuất thô ở `component_pred`) và tách metric `raw` trong ensemble giúp định nghĩa coverage nhất quán giữa offline và shadow mode.
+
+## Kết quả test cuối (2026-11-19)
+
+**1. LLM hơn TF-IDF 0,096 macro-F1 trên 257 issue — làm sao biết không phải do may?**
+Em dùng bootstrap ghép cặp: lấy mẫu lại cùng một tập issue cho cả hai mô hình 10.000 lần, tính hiệu macro-F1 mỗi lần → khoảng tin cậy 95% là [+0,033; +0,163], không chứa 0. Thêm kiểm định McNemar trên từng issue: 34 ca chỉ LLM đúng, 13 ca chỉ TF-IDF đúng, p = 0,003. Ghép cặp quan trọng vì hai mô hình chấm trên cùng issue, nên phương sai của hiệu nhỏ hơn so với so hai khoảng tin cậy riêng.
+
+**2. Vì sao không dùng confidence do LLM tự trả về để chuyển ca khó cho người?**
+Em đã đo: cả 257 dự đoán đều có confidence ≥ 0,6, ca sai vẫn có trung vị 0,9, nên ngưỡng 0,6 không bao giờ kích hoạt. Điểm tự khai của LLM không được hiệu chỉnh. Em định tuyến bằng xác suất của TF-IDF (đã kiểm trên dev) hoặc bằng việc hai mô hình đồng ý với nhau.
+
+**3. Nếu chỉ được trả tiền cho ít lần gọi LLM, em chọn gì?**
+Chính sách lai: TF-IDF trước, chỉ gọi LLM khi xác suất TF-IDF < 0,5 (ngưỡng chọn trên dev, khoá trước test). Trên test nó gọi LLM cho 31,9% issue, macro-F1 0,865 so với 0,867 của LLM gọi mọi issue; hiệu +0,002, CI [−0,041; +0,047] → không phân biệt được. Chi phí và độ trễ giảm khoảng 3 lần.
+
+**4. Lỗi còn lại của LLM là gì, và em sẽ sửa thế nào?**
+15/28 ca LLM sai thì TF-IDF cũng sai: chủ yếu là issue nằm giữa hai nhóm (crash nằm giữa runtime và platform, phần tử nằm trong container). Đây là giới hạn của taxonomy và nhãn hơn là của mô hình. Khoảng 6 ca LLM làm trái danh sách lệnh ngay trong prompt (ví dụ `st.metric`) → thử model lớn hơn hoặc reasoning cao hơn, nhưng phải đánh giá trên dữ liệu mới (shadow mode), vì tập test đã dùng một lần.
+
+**5. Em trình bày cái chưa đo thế nào?**
+README có bảng "Measured vs. not measured". Ví dụ shadow mode mới có 10 dự đoán, chưa issue nào có nhãn người, nên độ khớp trên issue mới ghi là chưa đo; tác động lên khối lượng việc của maintainer cũng chưa đo.

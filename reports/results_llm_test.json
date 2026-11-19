@@ -1,0 +1,175 @@
+{
+  "prompt_hash": "ae4dfa7f113a2701d3fbde477e98c3834cb769d6519fbf4b100711807e76f8c5",
+  "prompt_version": "component_v2",
+  "model": "openai/gpt-oss-20b",
+  "split": "test",
+  "limit": null,
+  "sample_hash": "e6fe96ad57d7f6b70cafa7bf23aa64c222d79371559b72692a47961396dadd54",
+  "n_selected": 257,
+  "n_test": 257,
+  "labels": [
+    "data_display",
+    "charts_media",
+    "input_widgets",
+    "layout_navigation",
+    "text_status_theming",
+    "runtime_state",
+    "platform_integration"
+  ],
+  "confusion_columns": [
+    "data_display",
+    "charts_media",
+    "input_widgets",
+    "layout_navigation",
+    "text_status_theming",
+    "runtime_state",
+    "platform_integration",
+    "no_prediction"
+  ],
+  "confusion_matrix": [
+    [
+      40,
+      1,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      22,
+      0,
+      2,
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      61,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      2,
+      33,
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      2,
+      1,
+      0,
+      30,
+      0,
+      2,
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      1,
+      0,
+      11,
+      2,
+      0
+    ],
+    [
+      0,
+      1,
+      1,
+      0,
+      2,
+      3,
+      32,
+      0
+    ]
+  ],
+  "test_macro_f1": 0.8670379248091046,
+  "test_accuracy": 0.8910505836575876,
+  "per_class": {
+    "data_display": {
+      "precision": 1.0,
+      "recall": 0.9302325581395349,
+      "f1": 0.963855421686747,
+      "support": 43
+    },
+    "charts_media": {
+      "precision": 0.8148148148148148,
+      "recall": 0.88,
+      "f1": 0.8461538461538461,
+      "support": 25
+    },
+    "input_widgets": {
+      "precision": 0.9242424242424242,
+      "recall": 0.9682539682539683,
+      "f1": 0.9457364341085271,
+      "support": 63
+    },
+    "layout_navigation": {
+      "precision": 0.9166666666666666,
+      "recall": 0.9166666666666666,
+      "f1": 0.9166666666666666,
+      "support": 36
+    },
+    "text_status_theming": {
+      "precision": 0.8333333333333334,
+      "recall": 0.8571428571428571,
+      "f1": 0.8450704225352113,
+      "support": 35
+    },
+    "runtime_state": {
+      "precision": 0.7333333333333333,
+      "recall": 0.6875,
+      "f1": 0.7096774193548387,
+      "support": 16
+    },
+    "platform_integration": {
+      "precision": 0.8648648648648649,
+      "recall": 0.8205128205128205,
+      "f1": 0.8421052631578947,
+      "support": 39
+    }
+  },
+  "needs_human_rate": 0.0,
+  "confident_macro_f1": 0.8670379248091046,
+  "coverage": 1.0,
+  "misfiled": {
+    "n_test": 237,
+    "n_positive": 10,
+    "n_no_prediction": 0,
+    "precision": 0.1111111111111111,
+    "recall": 0.3,
+    "f1": 0.16216216216216217
+  },
+  "latency_p50_ms": 1587.4227000167593,
+  "latency_p95_ms": 9244.289889978238,
+  "n_api_calls": 299,
+  "prompt_tokens": 395451,
+  "completion_tokens": 21196,
+  "n_errors": 0,
+  "cost_usd": 0,
+  "complete": true,
+  "n_completed": 257,
+  "rate_limit_headers": {
+    "x-ratelimit-limit-requests": "1000",
+    "x-ratelimit-limit-tokens": "8000",
+    "x-ratelimit-remaining-requests": "818",
+    "x-ratelimit-remaining-tokens": "4627",
+    "x-ratelimit-reset-requests": "4h22m4.8s",
+    "x-ratelimit-reset-tokens": "25.297s"
+  }
+}

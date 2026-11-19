@@ -1,16 +1,17 @@
 # Kịch bản demo GitHub Issue Triage
 
-Thời lượng khoảng 2 phút 35 giây. Mở sẵn README đã render, terminal tại thư mục gốc và workflow n8n. Chuẩn bị report nào đã có để chuyển cảnh nhanh. Nếu một report còn thiếu, quay trạng thái `Chưa đo` trong README. Giữ các màn hình cấu hình và thông tin xác thực ngoài khung hình.
+Thời lượng khoảng 2 phút 45 giây. Mở sẵn README đã render, terminal tại thư mục gốc và workflow n8n (`http://localhost:5678`). Giữ màn hình cấu hình và thông tin xác thực ngoài khung hình. Mọi con số dưới đây đã đo; con số nào chưa đo thì nói rõ là chưa đo.
 
 | Thời gian | Màn hình và thao tác | Lời thoại |
 | --- | --- | --- |
-| 0:00–0:25 | Mở đầu README và sơ đồ benchmark. Trỏ vào hai nhánh TF-IDF và Groq. | “Dự án này định tuyến issue của Streamlit theo nhóm thành phần và gắn cờ issue có thể gửi nhầm form. Mình dùng dữ liệu issue thật để đánh giá hai cách dự đoán.” |
-| 0:25–0:55 | Cuộn đến Finding 1 và Finding 2. Chỉ các dòng full text, title and summary và misfiled caught. | “Heading do form thêm sẵn có thể làm lộ nhãn loại issue. Streamlit cũng có bot tự gắn nhãn, nên mình xem sự kiện gắn nhãn và lấy nhãn do người gắn làm ground truth.” |
-| 0:55–1:30 | Chạy lệnh cập nhật README bên dưới. Quay bảng taxonomy rồi đến Results. Nếu có report phân tích lỗi, mở một dòng để chỉ nhãn thật và dự đoán. | “Mình chia theo thời gian, dùng nhóm issue cũ để chỉnh mô hình và nhóm mới hơn để chấm. Bảng lấy trực tiếp từ report. Với bài toán nhầm form, mình xem cả số ca dương thật bên cạnh precision và recall.” |
-| 1:30–2:10 | Mở workflow n8n hoặc xem `n8n/workflows/shadow_mode.json` khi workflow chưa chạy. Chỉ bước GitHub GET, bước gọi predictor và sơ đồ lưu DB. Nếu đã có dữ liệu, mở `reports/shadow_mode.md`. | “n8n định kỳ đọc issue từ GitHub và gửi dữ liệu đến predictor. Predictor lưu dự đoán trong cơ sở dữ liệu để so với nhãn do người gắn sau này. Quyền truy cập GitHub chỉ dùng để đọc.” |
-| 2:10–2:35 | Chạy lệnh kiểm thử bên dưới. Quay kết quả và mục Measured vs. not measured. | “Lệnh kiểm thử chạy offline và kiểm tra số trong README theo nguồn. Benchmark đo hiệu năng dự đoán. Tác động lên khối lượng công việc của maintainer vẫn chưa được đo.” |
+| 0:00–0:20 | Mở đầu README và sơ đồ kiến trúc. | “Dự án này định tuyến issue thật của Streamlit vào 7 nhóm thành phần và gắn cờ issue gửi nhầm form. Mình so một mô hình TF-IDF rẻ với một LLM chạy free tier trên Groq.” |
+| 0:20–0:50 | Cuộn đến Finding 1 và Finding 2. Chỉ dòng “Use the form label” 0.859 và cột Misfiled caught 0/8. | “Lúc đầu mình định đoán bug hay feature, nhưng form của Streamlit tự gắn nhãn loại. Chép nhãn form đã được 0.859, nên bài toán đó bị lộ nhãn. Streamlit còn có bot AI tự gắn nhãn, nên mình đọc lịch sử event và chỉ lấy nhãn do người gắn làm ground truth.” |
+| 0:50–1:35 | Đến Results. Chỉ bảng component (TF-IDF 0.771, LLM 0.867), rồi bảng ý nghĩa thống kê và đoạn Hybrid routing. | “Chia theo thời gian: issue cũ dùng để chỉnh prompt, 257 issue mới chỉ chấm đúng một lần, cấu hình khoá trước. LLM hơn TF-IDF khoảng 10 điểm macro-F1, khoảng tin cậy không chứa 0. Bản lai chạy TF-IDF trước, chỉ gọi LLM cho 32% issue mà điểm gần như bằng LLM, nên rẻ hơn khoảng 3 lần.” |
+| 1:35–2:00 | Mở `reports/error_analysis.md`, cuộn tới phần nhận xét. Chỉ một ca như `st.metric` (#12308). | “Confidence do LLM tự khai không dùng được: ca sai vẫn báo 0.9. Nhiều lỗi nằm giữa hai nhóm, cả hai mô hình cùng sai. Có vài ca LLM làm trái danh sách lệnh trong prompt. Model lớn hơn có thể sửa được nhưng mình chưa đo, vì không chấm test lần hai.” |
+| 2:00–2:25 | Mở workflow n8n, chỉ node GitHub GET, node gọi predictor, rồi mở `reports/shadow_mode.md`. | “n8n định kỳ đọc issue mới, chỉ dùng GET, không bao giờ ghi lên GitHub. Predictor lưu dự đoán vào Postgres để sau này so với nhãn người gắn. Hiện có 10 dự đoán, chưa issue nào có nhãn người, nên độ khớp trên issue mới là chưa đo.” |
+| 2:25–2:45 | Chạy lệnh kiểm thử bên dưới. Quay mục Measured vs. not measured. | “Test chạy offline, kiểm tra số trong README khớp với file nguồn. Mình ghi rõ cái gì đã đo, cái gì chưa, ví dụ tác động lên khối lượng việc của maintainer là chưa đo.” |
 
 ```sh
 uv run python src/make_readme_tables.py
-uv run pytest tests/test_readme.py -q -p no:cacheprovider
+uv run pytest tests -q -p no:cacheprovider
 ```
