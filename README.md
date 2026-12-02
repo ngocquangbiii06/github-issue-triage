@@ -1,6 +1,40 @@
+<div align="center">
+
 # GitHub Issue Triage for Streamlit
 
+**Routes Streamlit GitHub issues to component groups and measures TF-IDF against a Groq LLM on human-applied labels.**
+
+**Python · FastAPI · scikit-learn · Groq LLM · n8n · PostgreSQL · Docker**
+
+[Quick start](#quick-start) · [Architecture](#architecture) · [Results](#results) · [Shadow mode](#shadow-mode) · [Limitations](#limitations) · [Not measured](#measured-vs-not-measured) · [Reproduce](#reproduce)
+
+</div>
+
+## What it does
+
+Open-source projects such as Streamlit receive many GitHub issues, and someone has to decide which part of the product each one is about.
+This project reads each issue, predicts that part (one of seven component groups), and flags issues filed through the wrong form. It compares a cheap classical model (TF-IDF) with an LLM on issues the models never saw.
+It also runs a read-only "shadow" workflow that records predictions on new issues without writing anything back to GitHub.
+
 This project routes Streamlit issues to component groups and flags issues submitted through the wrong form. It benchmarks TF-IDF against a Groq LLM using labels applied by people and uses a read-only shadow workflow to record predictions for later review.
+
+## Quick start
+
+Offline refresh of the results tables and the README tests, using the committed reports:
+
+```sh
+uv run python src/make_readme_tables.py
+uv run pytest tests/test_readme.py -q -p no:cacheprovider
+```
+
+Shadow stack (predictor API, n8n and PostgreSQL). Create `.env` from `.env.example` first and fill in the variables listed in the [local setup guide](scripts/run_local_shadow.md); n8n opens at `http://localhost:5678`:
+
+```sh
+docker compose config --quiet
+docker compose up -d
+```
+
+Full evaluation commands are in [Reproduce](#reproduce).
 
 ## Problem and why Streamlit
 
