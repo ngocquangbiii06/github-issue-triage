@@ -19,7 +19,7 @@ Make `github-issue-triage` 100% clone-and-run shareable for Innotech reviewers o
 |---|---|---|---|---|
 | T1 | — | `src/ensure_tfidf_model.py`, `src/predictor_api.py`, `tests/test_shadow_api.py` | Worker (`antigravity_antiquabi` / `gemini-4-neon` `thought_level: "xhigh"`) | - [x] |
 | T2 | — | `Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `LICENSE`, `pyproject.toml`, `scripts/refresh_shadow_gt.py` | Worker (`claudeAgent` / `claude-sonnet-5-5` `effort: "high"`) | - [x] |
-| T3 | T1, T2 | `README.md`, `reports/shadow_mode.md`, `scripts/demo.md`, archive/clean internal `PLAN.md` & `LEARN.md` | Orchestrator / Worker (`antigravity_antigravityprooci` / `gemini-4-neon` `thought_level: "xhigh"`) | - [ ] |
+| T3 | T1, T2 | `README.md`, `reports/shadow_mode.md`, `scripts/demo.md`, archive/clean internal `PLAN.md` & `LEARN.md` | Orchestrator / Worker (`antigravity_antigravityprooci` / `gemini-4-neon` `thought_level: "xhigh"`) | - [x] |
 | T4 | T3 | Read-only review -> fixes -> `docs/overnight-report.md` | Parallel Reviewers: `codex` / `gpt-6.2-astra` (`reasoningEffort: "xhigh"`) \|\| `claudeAgent` / `claude-opus-5-5` (`effort: "high"`) | - [ ] |
 
 ### Task Details
@@ -35,10 +35,10 @@ Make `github-issue-triage` 100% clone-and-run shareable for Innotech reviewers o
 4. `tests/test_readme.py` and `tests/test_workflow_readonly.py` pass.
 
 ## Handoff
-- Branch / worktree / code HEAD: feat/innotech-triage-ready / root checkout / 53ec2de
-- Xong / đang dở (file:hàm): T1 (`ensure_tfidf_model.py`, `predictor_api.py`, `test_shadow_api.py`) & T2 (`Dockerfile`, `.dockerignore`, `docker-compose.yml`, CI, `LICENSE`, `refresh_shadow_gt.py`, tests, `.gitignore` + `data/raw/fetch_meta.json`) committed; T3/T4 pending
-- Lệnh check gần nhất + kết quả: `uv run ruff check src scripts tests` (All checks passed!), `uv run pytest -q -p no:cacheprovider` (199 passed in 33.44s), 8 frozen/protected SHA-256 hashes verified unchanged
-- Quyết định đã chốt / hướng đã fail: Host port isolated to `127.0.0.1:${PREDICTOR_PORT:-8020}:8000`; removed `./models:/app/models:ro` mount; un-ignored `data/raw/fetch_meta.json` for CI README sync; T4 uses dual parallel Read-Only reviewers (`gpt-6.2-astra` xhigh || `claude-opus-5-5` high)
+- Branch / worktree / code HEAD: feat/innotech-triage-ready / root checkout / 990ca68
+- Xong / đang dở (file:hàm): T1 (`ensure_tfidf_model.py`, `predictor_api.py`, `test_shadow_api.py`), T2 (`Dockerfile`, `.dockerignore`, `docker-compose.yml`, CI, `LICENSE`, `refresh_shadow_gt.py`, tests), real Docker smoke test (`127.0.0.1:8020` without `./models` & `GROQ_API_KEY`) + `10/10` shadow GT refresh, and T3 (`README.md`, `scripts/demo.md`, `scripts/run_local_shadow.md`, `reports/shadow_mode.md`, archived `LEARN.md`/`tasks/`, removed `PLAN.md`) committed; T4 dual review next
+- Lệnh check gần nhất + kết quả: `uv run python src/make_readme_tables.py` (0), `uv run ruff check src scripts tests` (`All checks passed!`), `uv run pytest -q -p no:cacheprovider` (`199 passed in 25.04s`), Docker `127.0.0.1:8020` `/health` (`tfidf_loaded: true`) & `/predict` (`route: tfidf`, `route: tfidf_fallback`) non-mutating (`n_predicted_issues=10`, `n_runs=31`), 8 frozen/protected SHA-256 hashes unchanged
+- Quyết định đã chốt / hướng đã fail: Run `docker desktop start --timeout 120` in the same PowerShell session as `docker compose` (Job Object closes backend on command exit); keep `./models` unmounted in Compose; archive `LEARN.md` & `tasks/` and remove `PLAN.md`
 - Số vòng review và debug đã dùng: 0 review rounds, 0 debug rounds
-- Họ model đã viết code: Gemini 4 Neon (T1), Claude Sonnet 5.5 (T2)
-- Bước kế tiếp (chỉ 1): Run Docker smoke test on 127.0.0.1:8020 + shadow GT refresh, then launch T3
+- Họ model đã viết code: Gemini 4 Neon (T1, T3), Claude Sonnet 5.5 (T2)
+- Bước kế tiếp (chỉ 1): Launch parallel Read-Only T4 reviewers: `codex` / `gpt-6.2-astra` (`xhigh`) and `claudeAgent` / `claude-opus-5-5` (`high`)
