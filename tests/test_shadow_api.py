@@ -1,8 +1,12 @@
+import os
 from importlib import import_module
 from runpy import run_path
 from unittest.mock import Mock
 
+import joblib
+import pandas as pd
 import pytest
+from dotenv import load_dotenv as real_load_dotenv
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect, select
 
@@ -50,7 +54,9 @@ def api(db, tmp_path, monkeypatch, request):
     prompt.write_text("fixture prompt", encoding="utf-8")
     monkeypatch.setattr(predictor.shadow_config, "SHADOW_PROMPT_PATH", prompt)
     path = tmp_path / "tfidf_component.joblib"
-    if mode != "missing_model":
+    if mode == "missing_model":
+        monkeypatch.setattr(predictor, "DATASET_PATH", tmp_path / "missing.parquet")
+    else:
         path.touch()
     classifier = Mock()
     classifier.classify.return_value = successful_prediction()
@@ -429,3 +435,501 @@ def test_shadow_report_stdout_does_not_write_file(db, tmp_path, capsys):
     main(path, stdout=True)
     assert capsys.readouterr().out.startswith("Shadow mode: 0 issue đã dự đoán")
     assert not path.parent.exists()
+
+
+def _write_synthetic_dataset(path):
+    rows = []
+    samples = {
+        "data_display": "st.dataframe table column_config metric formatting issue",
+        "charts_media": "st.plotly_chart altair image video chart rendering blank",
+        "runtime_state": "st.session_state cache fragment rerun callback state bug",
+    }
+    for component, text in samples.items():
+        for idx in range(6):
+            rows.append({"split": "dev", "text_component": f"{text} case {idx}", "component": component})
+        rows.append({"split": "test", "text_component": f"{text} test", "component": component})
+    rows.extend([
+        {"split": "dev", "text_component": "uncategorized misc issue", "component": "other"},
+        {"split": "dev", "text_component": "multiple labels issue", "component": "multi"},
+    ])
+    pd.DataFrame(rows).to_parquet(path, index=False)
+    return path
+
+
+def test_ensure_tfidf_model_builds_skips_and_handles_missing_dataset(tmp_path, caplog):
+    ensure = import_module("ensure_tfidf_model")
+    dataset_path = _write_synthetic_dataset(tmp_path / "issues.parquet")
+    model_path = tmp_path / "models" / "tfidf_component.joblib"
+
+    missing = ensure.ensure_tfidf_model(model_path=model_path, dataset_path=tmp_path / "absent.parquet")
+    assert missing is None
+    assert not model_path.exists()
+    assert caplog.records
+
+    built = ensure.ensure_tfidf_model(model_path=model_path, dataset_path=dataset_path)
+    assert built == model_path
+    assert model_path.is_file()
+    assert list(model_path.parent.glob("*.joblib.tmp")) == []
+    pipeline = joblib.load(model_path)
+    proba = pipeline.predict_proba(["st.dataframe column_config table"])[0]
+    assert set(pipeline.classes_) == {"data_display", "charts_media", "runtime_state"}
+    assert abs(sum(proba) - 1.0) < 1e-6
+
+    sentinel = b"existing-model-sentinel"
+    model_path.write_bytes(sentinel)
+    skipped = ensure.ensure_tfidf_model(model_path=model_path, dataset_path=dataset_path)
+    assert skipped == model_path
+    assert model_path.read_bytes() == sentinel
+
+    rebuilt = ensure.ensure_tfidf_model(model_path=model_path, dataset_path=dataset_path, force=True)
+    assert rebuilt == model_path
+    assert model_path.read_bytes() != sentinel
+    reloaded = joblib.load(model_path)
+    assert hasattr(reloaded, "predict_proba")
+
+
+def test_ensure_tfidf_model_rejects_empty_dev_and_cli_exits_on_missing_dataset(tmp_path, monkeypatch):
+    ensure = import_module("ensure_tfidf_model")
+    empty_dev = tmp_path / "empty_dev.parquet"
+    pd.DataFrame([
+        {"split": "test", "text_component": "dataframe bug", "component": "data_display"},
+        {"split": "dev", "text_component": "misc bug", "component": "other"},
+    ]).to_parquet(empty_dev, index=False)
+
+    with pytest.raises(ValueError, match="dev split"):
+        ensure.ensure_tfidf_model(model_path=tmp_path / "m.joblib", dataset_path=empty_dev)
+
+    with pytest.raises(SystemExit) as exc_info:
+        ensure.main(["--model-path", str(tmp_path / "m.joblib"), "--dataset-path", str(tmp_path / "none.parquet")])
+    assert exc_info.value.code not in (0, None)
+
+    dataset_path = _write_synthetic_dataset(tmp_path / "cli_issues.parquet")
+    cli_model = tmp_path / "cli_models" / "tfidf.joblib"
+    assert ensure.main(["--model-path", str(cli_model), "--dataset-path", str(dataset_path)]) == cli_model
+    assert cli_model.is_file()
+
+    failed_model = tmp_path / "failed_models" / "tfidf.joblib"
+    monkeypatch.setattr(ensure.joblib, "dump", Mock(side_effect=RuntimeError("disk full")))
+    with pytest.raises(RuntimeError, match="disk full"):
+        ensure.ensure_tfidf_model(model_path=failed_model, dataset_path=dataset_path)
+    assert not failed_model.exists()
+    assert list(failed_model.parent.glob("*.joblib.tmp")) == []
+
+
+def test_lifespan_auto_builds_tfidf_model_when_missing_and_dataset_exists(db, tmp_path, monkeypatch):
+    predictor = import_module("predictor_api")
+    dataset_path = _write_synthetic_dataset(tmp_path / "issues.parquet")
+    model_path = tmp_path / "built" / "tfidf_component.joblib"
+    prompt = tmp_path / "component_v2.md"
+    prompt.write_text("fixture prompt", encoding="utf-8")
+    monkeypatch.setenv("PREDICTOR_TOKEN", "")
+    monkeypatch.setattr(predictor.shadow_config, "SHADOW_PROMPT_PATH", prompt)
+    monkeypatch.setattr(predictor, "TFIDF_MODEL_PATH", model_path)
+    monkeypatch.setattr(predictor, "DATASET_PATH", dataset_path)
+
+    with TestClient(predictor.app) as client:
+        health = client.get("/health").json()
+        assert health["tfidf_loaded"] is True
+        assert model_path.is_file()
+        assert len(health["config_hash"]) == 64
+
+        response = client.post("/predict", json={
+            "title": "st.dataframe column_config table formatting issue",
+            "policy": "tfidf_only",
+        })
+        assert response.status_code == 200
+        body = response.json()
+        assert body["route"] == "tfidf"
+        assert body["final_component"] == "data_display"
+    shadow_store.init_db().dispose()
+
+
+def test_predict_hybrid_routes_high_and_low_confidence(api):
+    client, llm_factory, model_loader = api
+    predict_proba = model_loader.return_value.predict_proba
+
+    predict_proba.return_value = [[0.7, 0.2, 0.1]]
+    high = client.post("/predict", json={
+        "title": "st.dataframe column_config formatting",
+        "body": "### Summary\nTable formatting issue",
+        "policy": "hybrid",
+    })
+    assert high.status_code == 200
+    assert high.json() == {
+        "final_component": "data_display",
+        "route": "tfidf",
+        "tfidf_component": "data_display",
+        "tfidf_proba": 0.7,
+        "llm_component": None,
+        "confidence": 0.7,
+        "is_misfiled": None,
+        "needs_human": False,
+        "quota_or_key_fallback": False,
+        "latency_ms": high.json()["latency_ms"],
+    }
+    assert high.json()["latency_ms"] >= 0
+    llm_factory.assert_not_called()
+
+    predict_proba.return_value = [[0.5, 0.3, 0.2]]
+    boundary = client.post("/predict", json={"title": "Exact threshold match", "policy": "hybrid"})
+    assert boundary.status_code == 200
+    assert boundary.json()["route"] == "tfidf"
+    assert boundary.json()["final_component"] == "data_display"
+    llm_factory.assert_not_called()
+
+    predict_proba.return_value = [[0.3, 0.45, 0.25]]
+    payload = {
+        "title": "Chart is blank",
+        "body": "### Summary\nChart is blank\n\n### Steps To Reproduce\nRun app",
+        "policy": "hybrid",
+    }
+    low_first = client.post("/predict", json=payload)
+    low_second = client.post("/predict", json=payload)
+    assert low_first.status_code == 200
+    assert low_second.status_code == 200
+    body = low_first.json()
+    assert body == {
+        "final_component": "charts_media",
+        "route": "llm",
+        "tfidf_component": "charts_media",
+        "tfidf_proba": 0.45,
+        "llm_component": "charts_media",
+        "confidence": 0.9,
+        "is_misfiled": True,
+        "needs_human": False,
+        "quota_or_key_fallback": False,
+        "latency_ms": body["latency_ms"],
+    }
+    assert body["latency_ms"] >= 0
+    calls = llm_factory.return_value.classify.call_args_list
+    assert len(calls) == 2
+    first_issue = calls[0].args[0]
+    second_issue = calls[1].args[0]
+    assert type(first_issue["number"]) is int
+    assert first_issue["number"] >= 1_000_000_000
+    assert first_issue["number"] == second_issue["number"]
+    assert first_issue["template_label"] == "bug"
+
+
+def test_predict_tfidf_only_and_llm_all_policies(api):
+    client, llm_factory, model_loader = api
+    predict_proba = model_loader.return_value.predict_proba
+
+    predict_proba.return_value = [[0.3, 0.45, 0.25]]
+    tfidf_only = client.post("/predict", json={
+        "title": "Ambiguous widget issue",
+        "policy": "tfidf_only",
+    })
+    assert tfidf_only.status_code == 200
+    assert tfidf_only.json()["route"] == "tfidf"
+    assert tfidf_only.json()["final_component"] == "charts_media"
+    assert tfidf_only.json()["llm_component"] is None
+    assert tfidf_only.json()["quota_or_key_fallback"] is False
+    llm_factory.assert_not_called()
+
+    predict_proba.return_value = [[0.9, 0.05, 0.05]]
+    llm_all = client.post("/predict", json={
+        "title": "st.dataframe column_config formatting",
+        "body": "### Why?\nFeature request",
+        "policy": "llm_all",
+    })
+    assert llm_all.status_code == 200
+    body = llm_all.json()
+    assert body["route"] == "llm"
+    assert body["final_component"] == "charts_media"
+    assert body["llm_component"] == "charts_media"
+    assert body["tfidf_component"] == "data_display"
+    assert body["tfidf_proba"] == 0.9
+    assert body["is_misfiled"] is True
+    assert llm_factory.return_value.classify.call_count == 1
+    assert llm_factory.return_value.classify.call_args.args[0]["template_label"] == "enhancement"
+
+
+@pytest.mark.parametrize("failure_kind", ["missing_key", "quota", "error_status"])
+@pytest.mark.parametrize("policy", ["hybrid", "llm_all"])
+def test_predict_graceful_fallback_when_llm_unavailable(api, failure_kind, policy):
+    client, llm_factory, model_loader = api
+    model_loader.return_value.predict_proba.return_value = [[0.3, 0.45, 0.25]]
+    if failure_kind == "missing_key":
+        llm_factory.side_effect = MissingAPIKey("Missing GROQ_API_KEY")
+    elif failure_kind == "quota":
+        llm_factory.return_value.classify.side_effect = QuotaExhausted("quota")
+    else:
+        llm_factory.return_value.classify.return_value = {
+            "status": "error", "error": "transport_error", "needs_human": True,
+        }
+
+    response = client.post("/predict", json={
+        "title": "Chart is blank",
+        "body": "### Steps To Reproduce\nOpen page",
+        "policy": policy,
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body == {
+        "final_component": "charts_media",
+        "route": "tfidf_fallback",
+        "tfidf_component": "charts_media",
+        "tfidf_proba": 0.45,
+        "llm_component": None,
+        "confidence": 0.45,
+        "is_misfiled": None,
+        "needs_human": False,
+        "quota_or_key_fallback": True,
+        "latency_ms": body["latency_ms"],
+    }
+    assert body["latency_ms"] >= 0
+
+
+def test_predict_needs_human_sets_final_component_none_and_preserves_llm_component(api):
+    client, llm_factory, _ = api
+    llm_factory.return_value.classify.return_value = {**successful_prediction(), "needs_human": True}
+    response = client.post("/predict", json={"title": "Unclear issue", "body": None, "policy": "hybrid"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["route"] == "llm"
+    assert body["final_component"] is None
+    assert body["llm_component"] == "charts_media"
+    assert body["needs_human"] is True
+    assert body["is_misfiled"] is None
+    assert body["quota_or_key_fallback"] is False
+
+
+@pytest.mark.parametrize("api", ["missing_model"], indirect=True)
+def test_predict_returns_503_when_no_model_can_serve(api):
+    client, llm_factory, _ = api
+    assert client.post("/predict", json={"title": "Some issue", "policy": "tfidf_only"}).status_code == 503
+
+    llm_factory.side_effect = MissingAPIKey("Missing GROQ_API_KEY")
+    assert client.post("/predict", json={"title": "Some issue", "policy": "hybrid"}).status_code == 503
+    assert client.post("/predict", json={"title": "Some issue", "policy": "llm_all"}).status_code == 503
+
+    llm_factory.side_effect = None
+    ok_llm = client.post("/predict", json={"title": "Some issue", "policy": "hybrid"})
+    assert ok_llm.status_code == 200
+    assert ok_llm.json()["route"] == "llm"
+    assert ok_llm.json()["tfidf_component"] is None
+    assert ok_llm.json()["tfidf_proba"] is None
+
+    llm_factory.return_value.classify.side_effect = QuotaExhausted("quota")
+    assert client.post("/predict", json={"title": "Some issue", "policy": "hybrid"}).status_code == 503
+
+    llm_factory.return_value.classify.side_effect = None
+    llm_factory.return_value.classify.return_value = {"status": "error", "error": "server_error"}
+    assert client.post("/predict", json={"title": "Some issue", "policy": "llm_all"}).status_code == 503
+
+
+@pytest.mark.parametrize("payload", [
+    {"title": ""},
+    {"title": "   \t\n  "},
+    {"title": "x" * 501},
+    {"title": "Valid title", "body": "y" * 20_001},
+    {"title": "Valid title", "policy": "off"},
+    {"title": "Valid title", "unexpected": True},
+])
+def test_predict_enforces_input_bounds_and_schema(api, payload):
+    client, _, _ = api
+    assert client.post("/predict", json=payload).status_code == 422
+
+
+@pytest.mark.parametrize("api", ["token"], indirect=True)
+def test_predict_enforces_predictor_token(api):
+    client, _, _ = api
+    payload = {"title": "Chart is blank", "policy": "tfidf_only"}
+    assert client.post("/predict", json=payload).status_code == 401
+    assert client.post("/predict", json=payload, headers={"X-Predictor-Token": "wrong"}).status_code == 401
+    assert client.post("/predict", json=payload, headers={"X-Predictor-Token": "fixture-token"}).status_code == 200
+
+
+def test_openapi_schema_includes_predict_examples_and_security_scheme(api):
+    client, _, _ = api
+    schema = client.get("/openapi.json").json()
+    assert schema["info"]["title"] == "GitHub Issue Triage Predictor API"
+    assert schema["info"]["version"] == "0.1.0"
+    assert schema["info"]["description"]
+
+    predict_op = schema["paths"]["/predict"]["post"]
+    assert predict_op["security"]
+    request_schema = schema["components"]["schemas"]["PredictRequest"]
+    assert len(request_schema.get("examples", [])) >= 2
+
+    schemes = schema["components"]["securitySchemes"]
+    assert any(
+        scheme.get("type") == "apiKey"
+        and scheme.get("in") == "header"
+        and scheme.get("name") == "X-Predictor-Token"
+        for scheme in schemes.values()
+    )
+
+
+def test_predict_never_mutates_shadow_store(api):
+    client, llm_factory, model_loader = api
+    predict_proba = model_loader.return_value.predict_proba
+
+    predict_proba.return_value = [[0.8, 0.1, 0.1]]
+    assert client.post("/predict", json={"title": "Dataframe bug", "policy": "hybrid"}).status_code == 200
+    assert client.post("/predict", json={"title": "Dataframe bug", "policy": "llm_all"}).status_code == 200
+
+    predict_proba.return_value = [[0.3, 0.45, 0.25]]
+    assert client.post("/predict", json={"title": "Chart bug", "policy": "hybrid"}).status_code == 200
+    assert client.post("/predict", json={"title": "Chart bug", "policy": "tfidf_only"}).status_code == 200
+
+    llm_factory.return_value.classify.side_effect = QuotaExhausted("quota")
+    fallback = client.post("/predict", json={"title": "Fallback bug", "policy": "hybrid"})
+    assert fallback.status_code == 200
+    assert fallback.json()["route"] == "tfidf_fallback"
+
+    assert rows_for(shadow_store.predictions, "issue_number") == {}
+    assert rows_for(shadow_store.runs, "run_id") == {}
+    assert rows_for(shadow_store.ground_truth, "issue_number") == {}
+
+
+def test_serving_tfidf_model_paths_are_separate_from_frozen_benchmark():
+    ensure = import_module("ensure_tfidf_model")
+    predictor = import_module("predictor_api")
+    assert ensure.DEFAULT_MODEL_PATH.name == "tfidf_serving.joblib"
+    assert predictor.TFIDF_MODEL_PATH.name == "tfidf_serving.joblib"
+    assert ensure.DEFAULT_MODEL_PATH == predictor.TFIDF_MODEL_PATH
+
+
+def test_lifespan_loads_dotenv_token_before_first_request_and_freezes_it(db, tmp_path, monkeypatch):
+    predictor = import_module("predictor_api")
+    monkeypatch.setenv("PREDICTOR_TOKEN", "")
+    monkeypatch.delenv("PREDICTOR_TOKEN")
+
+    env_file = tmp_path / ".env"
+    env_file.write_text("PREDICTOR_TOKEN=dotenv-secret\n", encoding="utf-8")
+    monkeypatch.setattr(predictor, "load_dotenv", lambda: real_load_dotenv(dotenv_path=env_file))
+
+    prompt = tmp_path / "component_v2.md"
+    prompt.write_text("fixture prompt", encoding="utf-8")
+    monkeypatch.setattr(predictor.shadow_config, "SHADOW_PROMPT_PATH", prompt)
+    model_path = tmp_path / "tfidf_serving.joblib"
+    model_path.touch()
+    monkeypatch.setattr(predictor, "TFIDF_MODEL_PATH", model_path)
+
+    tfidf = Mock(classes_=["data_display", "charts_media", "runtime_state"])
+    tfidf.predict_proba.return_value = [[0.8, 0.1, 0.1]]
+    monkeypatch.setattr(predictor.joblib, "load", Mock(return_value=tfidf))
+
+    classifier = Mock()
+    classifier.classify.return_value = successful_prediction()
+
+    def mutating_llm_factory(**_kwargs):
+        os.environ["PREDICTOR_TOKEN"] = "mutated-by-llm"
+        return classifier
+
+    monkeypatch.setattr(predictor, "LLMClassifier", Mock(side_effect=mutating_llm_factory))
+
+    with TestClient(predictor.app) as client:
+        assert predictor.app.state.predictor_token == "dotenv-secret"
+        tfidf_payload = {"title": "st.dataframe formatting bug", "policy": "tfidf_only"}
+        assert client.post("/predict", json=tfidf_payload).status_code == 401
+        assert client.post("/predict", json=tfidf_payload, headers={"X-Predictor-Token": "wrong"}).status_code == 401
+        assert client.post(
+            "/predict", json=tfidf_payload, headers={"X-Predictor-Token": "dotenv-secret"},
+        ).status_code == 200
+
+        llm_resp = client.post(
+            "/predict",
+            json={"title": "Chart is blank", "policy": "llm_all"},
+            headers={"X-Predictor-Token": "dotenv-secret"},
+        )
+        assert llm_resp.status_code == 200
+        assert os.environ["PREDICTOR_TOKEN"] == "mutated-by-llm"
+        assert predictor.app.state.predictor_token == "dotenv-secret"
+        assert client.post(
+            "/predict", json=tfidf_payload, headers={"X-Predictor-Token": "mutated-by-llm"},
+        ).status_code == 401
+        assert client.post(
+            "/predict", json=tfidf_payload, headers={"X-Predictor-Token": "dotenv-secret"},
+        ).status_code == 200
+
+    # Also verify empty startup token cannot be flipped on mid-lifespan by lazy LLMClassifier.
+    monkeypatch.setenv("PREDICTOR_TOKEN", "")
+    with TestClient(predictor.app) as open_client:
+        assert predictor.app.state.predictor_token == ""
+        assert open_client.post("/predict", json={"title": "Chart is blank", "policy": "llm_all"}).status_code == 200
+        assert os.environ["PREDICTOR_TOKEN"] == "mutated-by-llm"
+        assert open_client.post("/predict", json={"title": "Dataframe bug", "policy": "tfidf_only"}).status_code == 200
+    shadow_store.init_db().dispose()
+
+
+def test_predict_uses_disjoint_llm_cache_dir_from_shadow_run(api):
+    client, llm_factory, model_loader = api
+    predictor = import_module("predictor_api")
+    model_loader.return_value.predict_proba.return_value = [[0.3, 0.45, 0.25]]
+    expected_model = client.get("/health").json()["model"]
+    expected_prompt = predictor.shadow_config.SHADOW_PROMPT_PATH
+
+    predict_resp = client.post("/predict", json={"title": "Chart is blank", "policy": "hybrid"})
+    assert predict_resp.status_code == 200
+    assert predict_resp.json()["route"] == "llm"
+
+    assert post_run(client, issue(1))["n_predicted"] == 1
+
+    assert len(llm_factory.call_args_list) == 2
+    predict_call, shadow_call = llm_factory.call_args_list
+    assert predict_call.kwargs == {
+        "prompt_path": expected_prompt,
+        "model": expected_model,
+        "cache_dir": predictor.config.CACHE_DIR / "predict",
+    }
+    assert shadow_call.kwargs == {
+        "prompt_path": expected_prompt,
+        "model": expected_model,
+    }
+    assert "cache_dir" not in shadow_call.kwargs
+
+
+def test_root_redirects_to_docs_and_openapi_documents_predict_ux(api):
+    client, _, _ = api
+    redirect = client.get("/", follow_redirects=False)
+    assert redirect.status_code == 307
+    assert redirect.headers["location"] == "/docs"
+
+    schema = client.get("/openapi.json").json()
+    assert "/" not in schema["paths"]
+    assert [tag["name"] for tag in schema.get("tags", [])] == [
+        "predict",
+        "ops",
+        "shadow (n8n internal)",
+    ]
+    assert schema["paths"]["/health"]["get"]["tags"] == ["ops"]
+    for path, method in (
+        ("/shadow/run", "post"),
+        ("/shadow/pending_ground_truth", "get"),
+        ("/shadow/ground_truth", "post"),
+        ("/shadow/stats", "get"),
+    ):
+        assert schema["paths"][path][method]["tags"] == ["shadow (n8n internal)"]
+
+    predict_op = schema["paths"]["/predict"]["post"]
+    assert predict_op["tags"] == ["predict"]
+    assert "401" in predict_op["responses"]
+    assert "503" in predict_op["responses"]
+    assert "tfidf_unavailable" in predict_op["responses"]["503"]["content"]["application/json"]["examples"]
+    assert "both_unavailable" in predict_op["responses"]["503"]["content"]["application/json"]["examples"]
+
+    body_examples = predict_op["requestBody"]["content"]["application/json"]["examples"]
+    assert set(body_examples) == {"bug_tfidf", "ambiguous_hybrid", "llm_all_or_fallback"}
+    for example in body_examples.values():
+        assert example.get("summary")
+        assert "title" in example.get("value", {})
+
+    response_props = schema["components"]["schemas"]["PredictResponse"]["properties"]
+    expected_fields = {
+        "final_component",
+        "route",
+        "tfidf_component",
+        "tfidf_proba",
+        "llm_component",
+        "confidence",
+        "is_misfiled",
+        "needs_human",
+        "quota_or_key_fallback",
+        "latency_ms",
+    }
+    assert set(response_props) == expected_fields
+    for field_name in expected_fields:
+        assert response_props[field_name].get("description"), f"Missing description on {field_name}"

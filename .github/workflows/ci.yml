@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Install locked dependencies
+        run: uv sync --frozen
+      - name: Build the TF-IDF model
+        run: uv run python src/ensure_tfidf_model.py
+      - name: Lint
+        run: uv run ruff check src scripts tests
+      - name: Test
+        run: uv run pytest -q -p no:cacheprovider
+      - name: Check README tables are in sync
+        run: |
+          uv run python src/make_readme_tables.py
+          git diff --exit-code README.md

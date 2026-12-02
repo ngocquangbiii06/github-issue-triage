@@ -13,25 +13,94 @@
 ## What it does
 
 Open-source projects such as Streamlit receive many GitHub issues, and someone has to decide which part of the product each one is about.
-This project reads each issue, predicts that part (one of seven component groups), and flags issues filed through the wrong form. It compares a cheap classical model (TF-IDF) with an LLM on issues the models never saw.
-It also runs a read-only "shadow" workflow that records predictions on new issues without writing anything back to GitHub.
+This project reads each issue, predicts that part (one of seven component groups), and—on the LLM route when a bug/feature issue-form heading is present—flags issues filed through the wrong form (`is_misfiled`, returned as `null` in zero-key TF-IDF mode). It compares a cheap classical model (TF-IDF) with a Groq LLM on human-applied labels from issues the models never saw, and runs a read-only "shadow" workflow that records predictions on new issues without writing anything back to GitHub.
 
-This project routes Streamlit issues to component groups and flags issues submitted through the wrong form. It benchmarks TF-IDF against a Groq LLM using labels applied by people and uses a read-only shadow workflow to record predictions for later review.
+**Key results** (see [Results](#results)):
+
+- Held-out test (`n = 257`, chronological split, frozen config): **Groq LLM (`openai/gpt-oss-20b`) 0.867 macro-F1** vs. **TF-IDF + LR 0.771 macro-F1** (`+0.096`, `p = 0.003`).
+- **Hybrid router (`TF-IDF proba >= 0.5`, else LLM): 0.865 macro-F1** while sending only **31.9%** (82/257) of issues to the LLM (matching full LLM quality at ~⅓ of LLM calls, `p = 1.000`).
+- **Clone-and-run stateless API (`POST /predict`):** auto-builds `models/tfidf_serving.joblib` from committed `data/processed/issues.parquet` and falls back cleanly to TF-IDF when `GROQ_API_KEY` is absent.
 
 ## Quick start
 
-Offline refresh of the results tables and the README tests, using the committed reports:
+### Live Predictor API Demo (No API Key Required)
+
+`src/ensure_tfidf_model.py` deterministically builds `models/tfidf_serving.joblib` from the committed `data/processed/issues.parquet` automatically during `docker build` or on API startup (leaving the frozen benchmark `models/tfidf_component.joblib` untouched for report reproduction) — no manual training step, no host `./models` mount, and no `GROQ_API_KEY` are required to run the demo.
+
+**Option A — Local single-command API (`uv`, zero `.env` required):**
+
+```sh
+uv run uvicorn predictor_api:app --app-dir src --host 127.0.0.1 --port 8020
+```
+
+**Option B — Full Docker Compose stack (Predictor API, n8n and PostgreSQL):**
+
+Copy `.env.example` to `.env`, set an alphanumeric-only `POSTGRES_PASSWORD` (for default `DATABASE_URL` interpolation) and `N8N_ENCRYPTION_KEY` (leave `GROQ_API_KEY` blank if you do not have a Groq key), and start the stack (see the [local setup guide (Vietnamese)](scripts/run_local_shadow.md) for n8n setup). Generate local secrets with `openssl rand -hex 32` (Bash) or `[guid]::NewGuid().ToString('N')` (PowerShell):
+
+```sh
+cp .env.example .env
+docker compose config --quiet
+docker compose up --build -d
+```
+
+The predictor host API listens on `http://127.0.0.1:8020` (`PREDICTOR_PORT`, default `8020`, mapped to container port `8000`), and n8n opens at `http://localhost:5678`.
+
+- **Interactive Swagger UI:** open **`http://127.0.0.1:8020/docs`** (`http://127.0.0.1:8020/` redirects to `/docs`) and pick from the named `POST /predict` request examples (`bug_tfidf`, `ambiguous_hybrid`, `llm_all_or_fallback`).
+- **Health check:** `GET http://127.0.0.1:8020/health` reports `tfidf_loaded`, active model/prompt version, TF-IDF threshold, DB backend, and `config_hash`.
+
+**Try the live API — Bash (macOS / Linux / Git Bash)** *(on Windows PowerShell 5.1+, use the `Invoke-RestMethod` block below)*:
+
+```sh
+curl -s http://127.0.0.1:8020/health
+
+curl -s -X POST http://127.0.0.1:8020/predict \
+  -H "Content-Type: application/json" \
+  -d '{"title":"st.dataframe column_config.NumberColumn ignores format string","body":"### Summary\nUsing st.column_config.NumberColumn in st.dataframe renders unformatted floats.","policy":"hybrid"}'
+```
+
+**Windows PowerShell 5.1+:**
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8020/health
+
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8020/predict `
+  -ContentType "application/json" `
+  -Body '{"title":"st.dataframe column_config.NumberColumn ignores format string","body":"### Summary\nUsing st.column_config.NumberColumn in st.dataframe renders unformatted floats.","policy":"hybrid"}'
+```
+
+*(If `PREDICTOR_TOKEN` is configured in `.env`, include `-H "X-Predictor-Token: <token>"` or `-Headers @{"X-Predictor-Token"="<token>"}`.)*
+
+**Annotated sample response (`POST /predict`):**
+
+```jsonc
+{
+  "final_component": "data_display", // Final routed component group (null if needs_human is true)
+  "route": "tfidf",                  // "tfidf", "llm", or "tfidf_fallback"
+  "tfidf_component": "data_display", // Local TF-IDF + LR prediction
+  "tfidf_proba": 0.993,              // Top TF-IDF class probability (routed to LLM when < 0.5 in hybrid)
+  "llm_component": null,             // Raw Groq LLM component prediction (only populated on route == "llm")
+  "confidence": 0.993,               // TF-IDF probability on TF-IDF/fallback routes, or LLM confidence
+  "is_misfiled": null,               // Wrong-form flag (populated on route == "llm" when a form heading is detected)
+  "needs_human": false,              // True when LLM flags an issue for human review
+  "quota_or_key_fallback": false,    // True when hybrid/llm_all fell back to TF-IDF (missing key, quota, or LLM error)
+  "latency_ms": 2.4                  // End-to-end request latency in milliseconds
+}
+```
+
+**Key API properties:**
+
+- **100% stateless:** `POST /predict` never writes to or mutates `shadow_store`, so probing it never pollutes shadow-mode metrics.
+- **Graceful zero-key fallback:** if `GROQ_API_KEY` is absent, rate-limited, or errors during a `hybrid` or `llm_all` call, the API falls back cleanly to TF-IDF (`route: "tfidf_fallback"`, `quota_or_key_fallback: true`) rather than failing.
+- **Strict validation & optional auth:** Pydantic enforces input bounds (`title` 1–500 non-blank chars, `body` ≤ 20,000 chars, `policy` in `hybrid | tfidf_only | llm_all`, `extra="forbid"`) and optional constant-time `X-Predictor-Token` header auth when `PREDICTOR_TOKEN` is set.
+- **Naming note (`/predict` vs. shadow mode):** stateless `/predict` uses `policy="tfidf_only"` and `route="tfidf_fallback"`, corresponding to shadow mode's `SHADOW_LLM_POLICY=off` and `route="tfidf_quota_fallback"`.
+
+### Offline README refresh and tests
+
+Refresh the auto-generated tables from committed reports and run the README verification tests:
 
 ```sh
 uv run python src/make_readme_tables.py
 uv run pytest tests/test_readme.py -q -p no:cacheprovider
-```
-
-Shadow stack (predictor API, n8n and PostgreSQL). Create `.env` from `.env.example` first and fill in the variables listed in the [local setup guide](scripts/run_local_shadow.md); n8n opens at `http://localhost:5678`:
-
-```sh
-docker compose config --quiet
-docker compose up -d
 ```
 
 Full evaluation commands are in [Reproduce](#reproduce).
@@ -187,14 +256,19 @@ The [error analysis](reports/error_analysis.md) lists all 28 LLM errors, with co
 
 ## Shadow mode
 
-The scheduled workflow fetches new issues, records component and wrong-form predictions, and checks for human labels later. The [local setup guide](scripts/run_local_shadow.md) covers the SQLite workflow.
+The scheduled workflow fetches new issues, records component and wrong-form predictions, and checks for human labels later. The [local setup guide (Vietnamese)](scripts/run_local_shadow.md) covers both local SQLite and Docker Compose setup (predictor API on `127.0.0.1:8020`, n8n on `http://localhost:5678`).
 
-So far the Docker Compose stack has recorded 10 predictions on new issues: 7 handled by TF-IDF and 3 sent to the LLM by the hybrid policy, across 16 scheduled runs on 2026-11-18. The stack then stopped for about a day when the host restarted. None of the 10 issues has a human component label yet, so shadow agreement is **not measured**; it needs more days of running.
+So far the Docker Compose stack has recorded **10 predictions** on new issues — 7 handled by `tfidf` and 3 routed to `llm` by the hybrid policy (`0` `skipped_quota`) — across **31 scheduled runs** (predictions recorded on 2026-11-18 UTC; scheduled runs were hourly/intermittent based on local host uptime through 2026-11-20 UTC; full details in the [shadow mode report (Vietnamese)](reports/shadow_mode.md)). All **10 predicted issues** have been checked for human ground truth via read-only GitHub label/event queries (`scripts/refresh_shadow_gt.py`):
+
+- **Component routing (4 scorable issues):** `final_component` agreement is **75.0%** (3/4, `n=4`); raw LLM `component` agreement is **100.0%** (`n=1`).
+- **Wrong-form detection (3 scorable issues):** misfiled agreement is **100.0%** (`n=3`).
+
+These sample sizes (`n=1..4`) are exploratory and **too small for statistical conclusions**; longer shadow collection is needed before drawing conclusions about prospective agreement.
 
 <!-- AUTO:shadow -->
 [Shadow mode report](reports/shadow_mode.md)
 
-10 issue
+Predictions recorded for 10 issues.
 <!-- /AUTO:shadow -->
 
 ## Limitations
@@ -222,7 +296,7 @@ So far the Docker Compose stack has recorded 10 predictions on new issues: 7 han
 | Does a cheaper hybrid match the LLM? | Measured on the test set: 31.9% of issues sent to the LLM, no significant loss. |
 | Latency and cost | Measured: API p50 1.6 s, p95 9.2 s including rate-limit retries; $0 on the free tier, about $0.036 at list price. |
 | Wrong-form detection | Measured, but with only 10–17 positives per test set, so the scores are unstable. |
-| How often do shadow predictions agree with human labels on new issues? | Not yet measured: 10 shadow predictions so far, none with a human label yet. |
+| How often do shadow predictions agree with human labels on new issues? | Exploratory only (tiny sample): 10 predictions across 31 runs, all 10 checked for ground truth — 4 component-scorable (`final_component` agreement 75.0%, `n=4`; raw LLM `component` 100.0%, `n=1`) and 3 misfiled-scorable (100.0%, `n=3`). Too small for statistical conclusions. |
 | Would a larger model or higher reasoning effort fix the prompt-rule errors? | Not measured (test configuration frozen). |
 | Does this reduce maintainer workload? | Not measured. |
 
@@ -230,7 +304,7 @@ So far the Docker Compose stack has recorded 10 predictions on new issues: 7 han
 
 From the repo root, use the existing raw snapshot. With a GitHub token that has read access, `uv run python src/fetch_issues.py --n <issue-count>` can fetch a new snapshot. A new snapshot can change the split and scores.
 
-Once the baseline scripts are available, build the dataset and generate reports in this order.
+Build the dataset and generate reports in this order.
 
 ```sh
 uv run python src/build_dataset.py
@@ -253,13 +327,23 @@ uv run python src/make_figures.py
 uv run python src/make_readme_tables.py
 ```
 
-After collecting shadow predictions, generate the shadow report from the database used by the predictor. For local SQLite, run `uv run python src/shadow_report.py`. For Docker Compose, run the following command from the host.
+After collecting shadow predictions (with the predictor host API on `http://127.0.0.1:8020` and n8n on `http://localhost:5678`), refresh human ground-truth labels via read-only GitHub `GET` requests (`scripts/refresh_shadow_gt.py`), regenerate `reports/shadow_mode.md`, and refresh the README.
+
+For Docker Compose (PostgreSQL):
 
 ```sh
+docker compose exec -T predictor python scripts/refresh_shadow_gt.py
 docker compose exec -T predictor python src/shadow_report.py --stdout > reports/shadow_mode.md
+uv run python src/make_readme_tables.py
 ```
 
-Then refresh the README.
+For local SQLite:
+
+```sh
+uv run python scripts/refresh_shadow_gt.py
+uv run python src/shadow_report.py
+uv run python src/make_readme_tables.py
+```
 
 For an offline refresh of the available results and the README tests, run these commands.
 
@@ -272,10 +356,10 @@ uv run pytest tests/test_readme.py -q -p no:cacheprovider
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Fetch, dataset, models, evaluation, and README generation |
+| `src/` | Fetch, dataset, models, evaluation, predictor API, and README generation |
 | `data/` | Raw snapshot and processed dataset |
 | `prompts/` | Versioned LLM prompts |
 | `reports/` | Measurement artifacts and analysis |
-| `n8n/` | Scheduled shadow workflow |
-| `scripts/` | Local setup and [demo script](scripts/demo.md) |
+| `n8n/` | Scheduled read-only shadow workflow |
+| `scripts/` | Local setup, read-only ground-truth refresher, and [demo script (Vietnamese)](scripts/demo.md) |
 | `tests/` | Offline tests |
