@@ -49,8 +49,7 @@ services:
       SHADOW_MAX_PREDICT: ${SHADOW_MAX_PREDICT:-20}
       PREDICTOR_TOKEN: ${PREDICTOR_TOKEN:-}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${PREDICTOR_PORT:-8020}:8000"
     volumes:
-      - ./models:/app/models:ro
       - ./prompts:/app/prompts:ro
       - ./reports:/app/reports:ro

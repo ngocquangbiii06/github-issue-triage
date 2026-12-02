@@ -10,7 +10,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 # raw data (kéo lại được bằng script, không commit)
-data/raw/
+data/raw/*
+!data/raw/fetch_meta.json
 data/cache/
 
 # n8n / docker volumes
