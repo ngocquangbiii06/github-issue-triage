@@ -12,7 +12,9 @@ from threading import Lock
 from typing import Annotated, Literal
 
 import joblib
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from dotenv import load_dotenv
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import RedirectResponse
 from fastapi.security import APIKeyHeader
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, field_validator
 
@@ -34,9 +36,109 @@ from taxonomy import group_of
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET_PATH = ROOT / "data" / "processed" / "issues.parquet"
-TFIDF_MODEL_PATH = ROOT / "models" / "tfidf_component.joblib"
+TFIDF_MODEL_PATH = ROOT / "models" / "tfidf_serving.joblib"
 FORM_TO_TYPE = {"bug_form": "bug", "feature_form": "enhancement"}
-_TOKEN_HEADER = APIKeyHeader(name="X-Predictor-Token", auto_error=False)
+_TOKEN_HEADER = APIKeyHeader(
+    name="X-Predictor-Token",
+    scheme_name="PredictorToken",
+    description=(
+        "Optional shared secret. Required only when PREDICTOR_TOKEN is set on the server; "
+        "leave blank for the default local demo."
+    ),
+    auto_error=False,
+)
+OPENAPI_TAGS = [
+    {
+        "name": "predict",
+        "description": "Stateless single-issue component routing demo (never writes to shadow_store).",
+    },
+    {
+        "name": "ops",
+        "description": "Service health, loaded model readiness, and active routing configuration.",
+    },
+    {
+        "name": "shadow (n8n internal)",
+        "description": (
+            "Internal endpoints driven by the scheduled n8n shadow workflow "
+            "(POST routes write to shadow_store)."
+        ),
+    },
+]
+
+_DATAFRAME_BUG_EXAMPLE = {
+    "title": "st.dataframe column_config.NumberColumn ignores format string",
+    "body": (
+        "### Summary\n"
+        "Using `st.column_config.NumberColumn(format='$%.2f')` in `st.dataframe` "
+        "renders unformatted floats.\n\n"
+        "### Steps To Reproduce\n"
+        "Pass a `NumberColumn` format string to `st.dataframe(df, column_config=...)`."
+    ),
+    "policy": "hybrid",
+}
+
+_PLOTLY_FEATURE_EXAMPLE = {
+    "title": "Add synchronized zoom across multiple st.plotly_chart instances",
+    "body": (
+        "### Summary\n"
+        "Allow linked zoom and pan ranges across `st.plotly_chart` components.\n\n"
+        "### Why?\n"
+        "Analysts comparing aligned time series need shared x-axis zoom."
+    ),
+    "policy": "hybrid",
+}
+
+_PREDICT_OPENAPI_EXAMPLES = {
+    "bug_tfidf": {
+        "summary": "High-confidence bug -> local TF-IDF route",
+        "value": _DATAFRAME_BUG_EXAMPLE,
+    },
+    "ambiguous_hybrid": {
+        "summary": "Cross-cutting issue (TF-IDF < 0.5) -> LLM or zero-key fallback",
+        "value": {
+            "title": "App freezes when toggling sidebar widget inside fragment",
+            "body": (
+                "### Summary\n"
+                "Clicking a toggle inside `@st.fragment` in `st.sidebar` causes a blank rerun loop.\n\n"
+                "### Steps To Reproduce\n"
+                "Toggle a sidebar widget inside a fragment."
+            ),
+            "policy": "hybrid",
+        },
+    },
+    "llm_all_or_fallback": {
+        "summary": "Force LLM route (shows tfidf_fallback when GROQ_API_KEY is unset)",
+        "value": {**_PLOTLY_FEATURE_EXAMPLE, "policy": "llm_all"},
+    },
+}
+
+_PREDICT_RESPONSES = {
+    401: {
+        "description": "Missing or invalid X-Predictor-Token when PREDICTOR_TOKEN is configured",
+        "content": {
+            "application/json": {
+                "example": {"detail": "Invalid or missing predictor token"}
+            }
+        },
+    },
+    503: {
+        "description": "Requested model unavailable and no fallback loaded",
+        "content": {
+            "application/json": {
+                "examples": {
+                    "tfidf_unavailable": {
+                        "value": {"detail": "TF-IDF model is unavailable"}
+                    },
+                    "both_unavailable": {
+                        "value": {
+                            "detail": "LLM classifier unavailable and TF-IDF fallback model is not loaded"
+                        }
+                    },
+                }
+            }
+        },
+    },
+}
 
 
 class GitHubLabel(BaseModel):
@@ -88,34 +190,36 @@ class PredictRequest(BaseModel):
         extra="forbid",
         json_schema_extra={
             "examples": [
-                {
-                    "title": "st.dataframe column_config.NumberColumn ignores format string",
-                    "body": (
-                        "### Summary\n"
-                        "Using `st.column_config.NumberColumn(format='$%.2f')` in `st.dataframe` "
-                        "renders unformatted floats.\n\n"
-                        "### Steps To Reproduce\n"
-                        "Pass a `NumberColumn` format string to `st.dataframe(df, column_config=...)`."
-                    ),
-                    "policy": "hybrid",
-                },
-                {
-                    "title": "Add synchronized zoom across multiple st.plotly_chart instances",
-                    "body": (
-                        "### Summary\n"
-                        "Allow linked zoom and pan ranges across `st.plotly_chart` components.\n\n"
-                        "### Why?\n"
-                        "Analysts comparing aligned time series need shared x-axis zoom."
-                    ),
-                    "policy": "hybrid",
-                },
+                _DATAFRAME_BUG_EXAMPLE,
+                _PLOTLY_FEATURE_EXAMPLE,
             ]
         },
     )
 
-    title: str = Field(..., min_length=1, max_length=500)
-    body: str | None = Field(default=None, max_length=20_000)
-    policy: Literal["hybrid", "tfidf_only", "llm_all"] = Field(default="hybrid")
+    title: str = Field(
+        ...,
+        min_length=1,
+        max_length=500,
+        description="GitHub issue title (1-500 characters; must not be whitespace-only).",
+    )
+    body: str | None = Field(
+        default=None,
+        max_length=20_000,
+        description=(
+            "Optional GitHub issue Markdown body (up to 20,000 characters). "
+            "Streamlit bug/feature form headings (such as `### Steps To Reproduce` or `### Why?`) "
+            "enable misfiled-form detection on the LLM route."
+        ),
+    )
+    policy: Literal["hybrid", "tfidf_only", "llm_all"] = Field(
+        default="hybrid",
+        description=(
+            "Routing policy: `hybrid` uses local TF-IDF when max probability >= threshold (default 0.5) "
+            "and Groq LLM otherwise; `tfidf_only` stays strictly local (corresponds to "
+            "`SHADOW_LLM_POLICY=off` in shadow mode); `llm_all` always tries Groq LLM first with "
+            "automatic TF-IDF fallback if unavailable."
+        ),
+    )
 
     @field_validator("title")
     @classmethod
@@ -126,20 +230,71 @@ class PredictRequest(BaseModel):
 
 
 class PredictResponse(BaseModel):
-    final_component: str | None
-    route: Literal["tfidf", "llm", "tfidf_fallback"]
-    tfidf_component: str | None
-    tfidf_proba: float | None
-    llm_component: str | None
-    confidence: float | None
-    is_misfiled: bool | None
-    needs_human: bool
-    quota_or_key_fallback: bool
-    latency_ms: float
+    final_component: str | None = Field(
+        description=(
+            "Final predicted Streamlit component group for triage routing, "
+            "or `null` when `needs_human` is true."
+        )
+    )
+    route: Literal["tfidf", "llm", "tfidf_fallback"] = Field(
+        description=(
+            'Model route that produced the final prediction: `"tfidf"`, `"llm"`, or '
+            '`"tfidf_fallback"` (corresponds to `"tfidf_quota_fallback"` in shadow mode).'
+        )
+    )
+    tfidf_component: str | None = Field(
+        description=(
+            "Top component group predicted by the local TF-IDF classifier, "
+            "or `null` if the TF-IDF model is not loaded."
+        )
+    )
+    tfidf_proba: float | None = Field(
+        description=(
+            "Calibrated maximum class probability from the local TF-IDF classifier, "
+            "or `null` if the TF-IDF model is not loaded."
+        )
+    )
+    llm_component: str | None = Field(
+        description=(
+            'Raw component group proposed by the Groq LLM when `route == "llm"` '
+            "(preserved even when `needs_human` is true); `null` on TF-IDF routes."
+        )
+    )
+    confidence: float | None = Field(
+        description=(
+            "Calibrated TF-IDF max class probability on `tfidf` and `tfidf_fallback` routes; "
+            "uncalibrated LLM self-reported confidence on `llm` "
+            "(do not threshold on LLM confidence — see error analysis)."
+        )
+    )
+    is_misfiled: bool | None = Field(
+        description=(
+            '`true`/`false` only when `route == "llm"` AND a bug/feature issue-form heading '
+            "is detected in `body`; always `null` on `tfidf` and `tfidf_fallback` "
+            "(including zero-key demo mode)."
+        )
+    )
+    needs_human: bool = Field(
+        description=(
+            "Whether the issue should be escalated for human review "
+            "(true only when the LLM requests human triage; false on TF-IDF routes)."
+        )
+    )
+    quota_or_key_fallback: bool = Field(
+        description=(
+            "True when an LLM route fell back to local TF-IDF due to a missing `GROQ_API_KEY`, "
+            "exhausted Groq quota, or upstream LLM error."
+        )
+    )
+    latency_ms: float = Field(
+        description="End-to-end server-side prediction latency in milliseconds."
+    )
 
 
-def _require_token(provided: str | None = Depends(_TOKEN_HEADER)) -> None:
-    expected = os.getenv("PREDICTOR_TOKEN") or ""
+def _require_token(request: Request, provided: str | None = Depends(_TOKEN_HEADER)) -> None:
+    expected = getattr(request.app.state, "predictor_token", None)
+    if expected is None:
+        expected = os.getenv("PREDICTOR_TOKEN") or ""
     if not expected:
         return
     if not hmac.compare_digest((provided or "").encode("utf-8"), expected.encode("utf-8")):
@@ -163,6 +318,8 @@ def _compute_config_hash(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    load_dotenv()
+    app.state.predictor_token = os.getenv("PREDICTOR_TOKEN") or ""
     app.state.db = shadow_store.init_db().url.get_backend_name()
     app.state.model = config.DEFAULT_MODEL
     app.state.prompt_path = shadow_config.SHADOW_PROMPT_PATH
@@ -179,6 +336,7 @@ async def lifespan(app: FastAPI):
         TFIDF_MODEL_PATH,
     )
     app.state.classifier = None
+    app.state.predict_classifier = None
     app.state.classifier_lock = Lock()
     app.state.run_lock = Lock()
     app.state.tfidf = joblib.load(TFIDF_MODEL_PATH) if TFIDF_MODEL_PATH.is_file() else None
@@ -192,11 +350,21 @@ app = FastAPI(
         "Predict Streamlit GitHub issue component groups and misfiled issue forms "
         "using a hybrid TF-IDF + Groq LLM router, plus read-only shadow-mode tracking."
     ),
+    openapi_tags=OPENAPI_TAGS,
     lifespan=lifespan,
 )
 
 
-@app.get("/health")
+@app.get("/", include_in_schema=False)
+def root() -> RedirectResponse:
+    return RedirectResponse(url="/docs")
+
+
+@app.get(
+    "/health",
+    tags=["ops"],
+    summary="Check model readiness and active configuration",
+)
 def health(request: Request) -> dict:
     state = request.app.state
     return {"status": "ok", "model": state.model, "prompt_version": state.prompt_version,
@@ -231,6 +399,18 @@ def _get_classifier(state) -> LLMClassifier:
     return state.classifier
 
 
+def _get_predict_classifier(state) -> LLMClassifier:
+    if state.predict_classifier is None:
+        with state.classifier_lock:
+            if state.predict_classifier is None:
+                state.predict_classifier = LLMClassifier(
+                    prompt_path=state.prompt_path,
+                    model=state.model,
+                    cache_dir=config.CACHE_DIR / "predict",
+                )
+    return state.predict_classifier
+
+
 def _classify(state, issue: GitHubIssue, template_label: str | None, text: str) -> dict:
     try:
         return _get_classifier(state).classify({
@@ -241,8 +421,25 @@ def _classify(state, issue: GitHubIssue, template_label: str | None, text: str) 
         return {"status": "error", "error": str(exc), "needs_human": True}
 
 
-@app.post("/predict", response_model=PredictResponse, dependencies=[Depends(_require_token)])
-def predict(payload: PredictRequest, request: Request) -> PredictResponse:
+@app.post(
+    "/predict",
+    response_model=PredictResponse,
+    dependencies=[Depends(_require_token)],
+    tags=["predict"],
+    summary="Route one GitHub issue to a Streamlit component group (stateless)",
+    description=(
+        "Classify a single GitHub issue into a Streamlit component group without writing to `shadow_store`. "
+        "Under `hybrid` (default), issues with calibrated TF-IDF max probability >= `0.5` stay local on TF-IDF "
+        "and lower-confidence issues escalate to Groq LLM; `tfidf_only` stays strictly local; `llm_all` always "
+        "attempts Groq LLM first. When `GROQ_API_KEY` is unset, quota is exhausted, or the LLM errors, requests "
+        "automatically fall back to local TF-IDF (`route=\"tfidf_fallback\"`, `quota_or_key_fallback=true`)."
+    ),
+    responses=_PREDICT_RESPONSES,
+)
+def predict(
+    payload: Annotated[PredictRequest, Body(openapi_examples=_PREDICT_OPENAPI_EXAMPLES)],
+    request: Request,
+) -> PredictResponse:
     started = time.perf_counter()
     state = request.app.state
     text = component_text(payload.title, payload.body)
@@ -271,7 +468,7 @@ def predict(payload: PredictRequest, request: Request) -> PredictResponse:
 
     result = None
     try:
-        result = _get_classifier(state).classify({
+        result = _get_predict_classifier(state).classify({
             "number": _synthetic_issue_number(text),
             "title": payload.title,
             "body": payload.body,
@@ -337,7 +534,16 @@ def _save_prediction(
     )
 
 
-@app.post("/shadow/run", dependencies=[Depends(_require_token)])
+@app.post(
+    "/shadow/run",
+    dependencies=[Depends(_require_token)],
+    tags=["shadow (n8n internal)"],
+    summary="Run batch shadow predictions (writes to shadow_store)",
+    description=(
+        "Internal endpoint for the scheduled n8n shadow workflow. Persists deduplicated "
+        "predictions and run metadata to `shadow_store`; never writes to GitHub."
+    ),
+)
 def shadow_run(payload: RunPayload, request: Request) -> dict:
     state = request.app.state
     fetched_at = datetime.now(UTC)
@@ -409,7 +615,12 @@ def _run_predictions(state, payload: RunPayload, fetched_at: datetime) -> dict:
     return {"run_id": run_id, **counts, "n_errors": n_errors, "error": error}
 
 
-@app.get("/shadow/pending_ground_truth")
+@app.get(
+    "/shadow/pending_ground_truth",
+    tags=["shadow (n8n internal)"],
+    summary="List predicted issues awaiting ground-truth sync",
+    description="Internal read-only endpoint returning issue numbers in `shadow_store` without ground truth yet.",
+)
 def pending_ground_truth(limit: Annotated[int, Query(ge=0)] = 50) -> dict:
     return {"issue_numbers": shadow_store.pending_ground_truth(limit)}
 
@@ -445,7 +656,16 @@ def _initial_nonbot_type(created_at: datetime | None, events: list[dict]) -> str
     return type_of(init)
 
 
-@app.post("/shadow/ground_truth", dependencies=[Depends(_require_token)])
+@app.post(
+    "/shadow/ground_truth",
+    dependencies=[Depends(_require_token)],
+    tags=["shadow (n8n internal)"],
+    summary="Record human ground-truth labels (writes to shadow_store)",
+    description=(
+        "Internal endpoint for the scheduled n8n shadow workflow. Persists non-bot human "
+        "component and misfiled ground truth rows into `shadow_store`."
+    ),
+)
 def update_ground_truth(payload: GroundTruthPayload) -> dict:
     updated = set()
     for issue in payload.issues:
@@ -466,6 +686,11 @@ def update_ground_truth(payload: GroundTruthPayload) -> dict:
     return {"n_updated": len(updated)}
 
 
-@app.get("/shadow/stats")
+@app.get(
+    "/shadow/stats",
+    tags=["shadow (n8n internal)"],
+    summary="Summarize shadow-mode predictions and agreement",
+    description="Internal read-only endpoint returning aggregate shadow-mode counts and agreement metrics from `shadow_store`.",
+)
 def stats() -> dict:
     return shadow_store.stats()

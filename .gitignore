@@ -1,5 +1,6 @@
 # secrets
 .env
+.env.*
 *.env
 !.env.example
 
@@ -30,5 +31,6 @@ logs/
 .pytest_cache/
 
 # models / shadow mode
-models/
+models/*
+!models/tfidf_component.joblib
 data/shadow.db

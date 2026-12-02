@@ -27,7 +27,7 @@ FIGURES = {
 AUTO_BLOCK = re.compile(
     r"(<!-- AUTO:(\w+) -->)(.*?)(<!-- /AUTO:\2 -->)", re.DOTALL
 )
-ISSUE_COUNT = re.compile(r"\b\d+(?:[.,]\d{3})*[ \t]+issues?\b", re.IGNORECASE)
+ISSUE_COUNT = re.compile(r"\b(\d+(?:[.,]\d{3})*)[ \t]+issues?\b", re.IGNORECASE)
 
 
 def _mapping(value):
@@ -220,8 +220,12 @@ def render_shadow(data):
     if report is None:
         return _missing(SHADOW)
     link = f"[Shadow mode report]({SHADOW})"
-    count = ISSUE_COUNT.search(report)
-    return f"{link}\n\n{count[0]}" if count else link
+    match = ISSUE_COUNT.search(report)
+    if not match:
+        return link
+    count = match.group(1)
+    noun = "issue" if count == "1" else "issues"
+    return f"{link}\n\nPredictions recorded for {count} {noun}."
 
 
 def render_figures(root, llm=None):

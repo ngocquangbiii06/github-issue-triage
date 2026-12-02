@@ -22,3 +22,4 @@ Follow Global Multi-Agent Playbook & `docs/plans/2026-12-02-innotech-triage-read
 - **READ-ONLY GITHUB:** All GitHub API requests and n8n workflows must stay strictly `GET`-only (`tests/test_workflow_readonly.py` must stay green).
 - **DOCKER MODEL:** Never mask `/app/models` with an empty host `./models` mount; model builds deterministically from `data/processed/issues.parquet`.
 - **PORT ISOLATION:** Always bind predictor host port `8020` (`127.0.0.1:${PREDICTOR_PORT:-8020}:8000`), never `8000`.
+- **POWERSHELL ENV OVERRIDE:** In PowerShell 5.1, `$env:VAR = ''` deletes `VAR` so `docker compose` falls back to `.env`; use a synthetic non-empty value (or single space `' '` for optional keys) when overriding `.env` in shell.

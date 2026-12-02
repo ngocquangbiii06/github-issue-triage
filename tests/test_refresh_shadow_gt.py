@@ -217,6 +217,102 @@ def test_repo_and_limit_arguments(script, store, monkeypatch):
     assert len(calls) == 2
 
 
+def test_prediction_urls_returns_distinct_non_empty_ok_urls(store):
+    db, _ = store
+    assert db.prediction_urls([]) == {}
+    url = "https://github.com/streamlit/streamlit/issues/42"
+    db.upsert_prediction(42, "model-a", "v1", status="ok", url=url)
+    db.upsert_prediction(42, "model-a", "v2", status="ok", url=url)
+    db.upsert_prediction(42, "model-b", "v1", status="ok", url="   ")
+    db.upsert_prediction(42, "model-c", "v1", status="error", url="https://github.com/other/repo/issues/42")
+    db.upsert_prediction(43, "model-a", "v1", status="ok", url=None)
+    db.upsert_prediction(44, "model-a", "v1", status="ok", url="")
+    assert db.prediction_urls([42, 43, 44, 99]) == {42: [url]}
+
+
+def test_canonical_repo_verification_guards_against_mismatch(script, store, monkeypatch, capsys):
+    db, _ = store
+    db.upsert_prediction(
+        42, "model-a", "v1", status="ok",
+        url="https://github.com/streamlit/streamlit/issues/42",
+    )
+
+    # 1. Wrong --repo skips before making any HTTP call.
+    wrong_repo_url = "https://api.github.com/repos/other/repo/issues/42"
+    calls = serve(monkeypatch, {
+        wrong_repo_url: reply(issue(42, repository_url="https://api.github.com/repos/other/repo")),
+        f"{wrong_repo_url}/events?per_page=100": reply([]),
+    })
+    assert script.main(["--repo", "other/repo"]) == 0
+    assert calls == []
+    assert truth_rows(store) == {}
+    assert "Refreshed 0 of 1" in capsys.readouterr().out
+
+    # 2. Returned issue from another repository (via repository_url, html_url, or missing repo identity) is skipped.
+    for payload in (
+        issue(42, repository_url="https://api.github.com/repos/other/repo"),
+        issue(42, html_url="https://github.com/other/repo/issues/42"),
+        issue(42),
+    ):
+        calls = serve(monkeypatch, {
+            f"{API}/issues/42": reply(payload),
+            events_url(42): reply([]),
+        })
+        assert script.main(["--repo", "streamlit/streamlit"]) == 0
+        assert [url for url, _ in calls] == [f"{API}/issues/42"]
+        assert truth_rows(store) == {}
+        assert "Refreshed 0 of 1" in capsys.readouterr().out
+
+    # 3. Matching canonical repository writes ground truth.
+    matching_issue = issue(
+        42, ("feature:st.dataframe", "type:bug"),
+        repository_url="https://api.github.com/repos/streamlit/streamlit",
+        html_url="https://github.com/streamlit/streamlit/issues/42",
+    )
+    calls = serve(monkeypatch, {
+        f"{API}/issues/42": reply(matching_issue),
+        events_url(42): reply([
+            labeled("feature:st.dataframe", "maintainer", "2026-11-01T00:05:00Z"),
+            labeled("type:bug", "reporter", "2026-11-01T00:00:05Z"),
+        ]),
+    })
+    assert script.main(["--repo", "streamlit/streamlit"]) == 0
+    assert [url for url, _ in calls] == [f"{API}/issues/42", events_url(42)]
+    assert truth_rows(store)[42]["component"] == "data_display"
+    assert "Refreshed 1 of 1" in capsys.readouterr().out
+
+
+def test_pagination_refuses_off_origin_link_without_leaking_token(script, store, monkeypatch, capsys, caplog):
+    db, _ = store
+    db.upsert_prediction(
+        42, "model-a", "v1", status="ok",
+        url="https://github.com/streamlit/streamlit/issues/42",
+    )
+    monkeypatch.setenv("GITHUB_TOKEN", FAKE_TOKEN)
+    evil_next = "https://evil.example/events?page=2"
+    matching_issue = issue(
+        42, ("feature:st.dataframe",),
+        repository_url="https://api.github.com/repos/streamlit/streamlit",
+        html_url="https://github.com/streamlit/streamlit/issues/42",
+    )
+    calls = serve(monkeypatch, {
+        f"{API}/issues/42": reply(matching_issue),
+        events_url(42): reply([], headers={"Link": f'<{evil_next}>; rel="next"'}),
+        evil_next: reply([]),
+    })
+
+    assert script.main(["--repo", "streamlit/streamlit"]) == 0
+
+    called_urls = [url for url, _ in calls]
+    assert called_urls == [f"{API}/issues/42", events_url(42)]
+    assert evil_next not in called_urls
+    assert truth_rows(store) == {}
+    assert "off-origin" in caplog.text.lower()
+    output = capsys.readouterr()
+    assert "Refreshed 0 of 1" in output.out
+    assert FAKE_TOKEN not in output.out + output.err
+
+
 def test_script_is_get_only_and_has_no_tokens():
     source = SCRIPT.read_text(encoding="utf-8")
     nodes = list(ast.walk(ast.parse(source)))

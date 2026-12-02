@@ -1,4 +1,8 @@
-"""Ensure the TF-IDF component model artifact exists, building it deterministically from dev data."""
+"""Ensure the serving TF-IDF component model artifact exists, building it deterministically from dev data.
+
+Writes to models/tfidf_serving.joblib by default so the frozen benchmark artifact
+(models/tfidf_component.joblib) is never overwritten.
+"""
 from __future__ import annotations
 
 import argparse
@@ -25,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATASET_PATH = ROOT / "data" / "processed" / "issues.parquet"
-DEFAULT_MODEL_PATH = ROOT / "models" / "tfidf_component.joblib"
+DEFAULT_MODEL_PATH = ROOT / "models" / "tfidf_serving.joblib"
 
 
 def ensure_tfidf_model(
@@ -34,7 +38,7 @@ def ensure_tfidf_model(
     *,
     force: bool = False,
 ) -> Path | None:
-    """Build and atomically save the deterministic TF-IDF component model if missing."""
+    """Build and atomically save the deterministic serving TF-IDF model if missing."""
     model_path = Path(model_path)
     dataset_path = Path(dataset_path)
     if model_path.is_file() and not force:

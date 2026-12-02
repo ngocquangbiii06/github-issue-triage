@@ -132,3 +132,18 @@ def test_corrupt_json_aborts_readme_refresh(tmp_path):
     with pytest.raises(ValueError, match="results_llm_test.json"):
         tables.main(tmp_path)
     assert readme.read_text(encoding="utf-8") == TEMPLATE
+
+
+def test_render_shadow_formats_issue_count_and_pluralization():
+    assert tables.render_shadow({"report": "Shadow mode: 10 issue đã dự đoán\n"}) == (
+        "[Shadow mode report](reports/shadow_mode.md)\n\nPredictions recorded for 10 issues."
+    )
+    assert tables.render_shadow({"report": "Shadow mode: 1 issue đã dự đoán\n"}) == (
+        "[Shadow mode report](reports/shadow_mode.md)\n\nPredictions recorded for 1 issue."
+    )
+    assert tables.render_shadow({"report": "Shadow mode: 0 issue đã dự đoán\n"}) == (
+        "[Shadow mode report](reports/shadow_mode.md)\n\nPredictions recorded for 0 issues."
+    )
+    assert tables.render_shadow({"report": "Shadow mode summary without count\n"}) == (
+        "[Shadow mode report](reports/shadow_mode.md)"
+    )

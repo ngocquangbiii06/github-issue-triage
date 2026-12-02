@@ -261,6 +261,30 @@ def pending_ground_truth(limit: int = 50) -> list[int]:
         return list(connection.scalars(query))
 
 
+def prediction_urls(issue_numbers: list[int]) -> dict[int, list[str]]:
+    """Return distinct non-empty URLs recorded for successful predictions of the given issues."""
+    if not issue_numbers:
+        return {}
+    query = (
+        select(predictions.c.issue_number, predictions.c.url)
+        .where(
+            predictions.c.status == "ok",
+            predictions.c.issue_number.in_(issue_numbers),
+            predictions.c.url.is_not(None),
+        )
+        .order_by(predictions.c.issue_number, predictions.c.url)
+    )
+    urls: dict[int, list[str]] = {}
+    with _engine().connect() as connection:
+        for number, url in connection.execute(query):
+            if not url or not url.strip():
+                continue
+            bucket = urls.setdefault(number, [])
+            if url not in bucket:
+                bucket.append(url)
+    return urls
+
+
 def stats() -> dict:
     """Summarize persisted rows and compare successful predictions with human labels."""
     pred, truth = predictions.c, ground_truth.c

@@ -1,6 +1,6 @@
 # Chạy shadow mode cho Streamlit
 
-Chạy các lệnh từ thư mục gốc của repo. File `models/tfidf_component.joblib` được tạo tự động và tất định từ `data/processed/issues.parquet` qua `src/ensure_tfidf_model.py` khi build Docker image hoặc khi predictor API khởi động (không cần huấn luyện thủ công). Tạo `.env` từ `.env.example`; điền `GROQ_API_KEY` của Groq free tier nếu muốn gọi LLM (nếu để trống, `POST /predict` tự động fallback sang TF-IDF và shadow mode có thể chạy với `SHADOW_LLM_POLICY=off`).
+Chạy các lệnh từ thư mục gốc của repo. File `models/tfidf_serving.joblib` được tạo tự động và tất định từ `data/processed/issues.parquet` qua `src/ensure_tfidf_model.py` khi build Docker image hoặc khi predictor API khởi động (không cần huấn luyện thủ công). Tạo `.env` từ `.env.example`; điền `GROQ_API_KEY` của Groq free tier nếu muốn gọi LLM (nếu để trống, `POST /predict` tự động fallback sang TF-IDF và shadow mode có thể chạy với `SHADOW_LLM_POLICY=off`).
 
 ## Cấu hình shadow mode
 
@@ -43,7 +43,7 @@ docker compose config --quiet
 docker compose up --build -d
 ```
 
-Mở n8n tại `http://localhost:5678` và predictor API / Swagger UI tại `http://127.0.0.1:8020/docs` (cổng host mặc định `8020` qua `PREDICTOR_PORT`). Trong mạng nội bộ Docker, Compose vẫn đặt `PREDICTOR_URL=http://predictor:8000` cho n8n. Dữ liệu nằm tại `pg_data/` và `n8n_data/`. Compose chỉ mount `prompts/` và `reports/` ở chế độ chỉ đọc (`:ro`) cho predictor — đã bỏ mount `./models:/app/models:ro` để thư mục rỗng trên host không che mất `/app/models/tfidf_component.joblib` vốn được build sẵn vào image bởi `src/ensure_tfidf_model.py`.
+Mở n8n tại `http://localhost:5678` và predictor API / Swagger UI tại `http://127.0.0.1:8020/docs` (cổng host mặc định `8020` qua `PREDICTOR_PORT`). Trong mạng nội bộ Docker, Compose vẫn đặt `PREDICTOR_URL=http://predictor:8000` cho n8n. Dữ liệu nằm tại `pg_data/` và `n8n_data/`. Compose chỉ mount `prompts/` và `reports/` ở chế độ chỉ đọc (`:ro`) cho predictor — đã bỏ mount `./models:/app/models:ro` để thư mục rỗng trên host không che mất `/app/models/tfidf_serving.joblib` vốn được build sẵn vào image bởi `src/ensure_tfidf_model.py`.
 
 ## Import và bật workflow
 
