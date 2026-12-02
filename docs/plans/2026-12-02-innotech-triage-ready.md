@@ -20,7 +20,7 @@ Make `github-issue-triage` 100% clone-and-run shareable for Innotech reviewers o
 | T1 | — | `src/ensure_tfidf_model.py`, `src/predictor_api.py`, `tests/test_shadow_api.py` | Worker (`antigravity_antiquabi` / `gemini-4-neon` `thought_level: "xhigh"`) | - [x] |
 | T2 | — | `Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `LICENSE`, `pyproject.toml`, `scripts/refresh_shadow_gt.py` | Worker (`claudeAgent` / `claude-sonnet-5-5` `effort: "high"`) | - [x] |
 | T3 | T1, T2 | `README.md`, `reports/shadow_mode.md`, `scripts/demo.md`, archive/clean internal `PLAN.md` & `LEARN.md` | Orchestrator / Worker (`antigravity_antigravityprooci` / `gemini-4-neon` `thought_level: "xhigh"`) | - [x] |
-| T4 | T3 | Read-only review -> fixes -> `docs/overnight-report.md` | Parallel Reviewers: `codex` / `gpt-6.2-astra` (`reasoningEffort: "xhigh"`) \|\| `claudeAgent` / `claude-opus-5-5` (`effort: "high"`) | - [ ] |
+| T4 | T3 | Read-only review -> fixes -> `docs/overnight-report.md` | Parallel Reviewers: `codex` / `gpt-6.2-astra` (`reasoningEffort: "xhigh"`) \|\| `claudeAgent` / `claude-opus-5-5` (`effort: "high"`) | - [x] |
 
 ### Task Details
 - **T1 (TDD):** Create `src/ensure_tfidf_model.py` to deterministically train & save `models/tfidf_component.joblib` from committed `data/processed/issues.parquet` (dev split) when missing, and call it in `predictor_api.py` lifespan if file missing & parquet present; add stateless `POST /predict` accepting `{title, body, policy?: "hybrid"|"tfidf_only"|"llm_all"}` with OpenAPI examples, returning `{final_component, route, tfidf_component, tfidf_proba, llm_component, confidence, is_misfiled, needs_human, quota_or_key_fallback, latency_ms}` without writing to `shadow_store` (gracefully falling back to TF-IDF if `GROQ_API_KEY` is unset).
@@ -36,9 +36,9 @@ Make `github-issue-triage` 100% clone-and-run shareable for Innotech reviewers o
 
 ## Handoff
 - Branch / worktree / code HEAD: feat/innotech-triage-ready / root checkout / 5cf9d21
-- Xong / đang dở (file:hàm): T1, T2, T3, and T4 Round-1 fixes (`ensure_tfidf_model.py`, `predictor_api.py`, `make_readme_tables.py`, `shadow_store.py`, `refresh_shadow_gt.py`, Compose/ignore hardening, tracked frozen `tfidf_component.joblib`, `README.md`/UX docs, tests) committed; Re-Audit Round 2 next
-- Lệnh check gần nhất + kết quả: `make_readme_tables.py` (idempotent, `Predictions recorded for 10 issues.`), `compare._verify_frozen_sources` (3 SHA-256 verified incl. `tfidf_component.joblib` `15c39c10...`), `uv run ruff check src scripts tests` (`All checks passed!`), `uv run pytest -q -p no:cacheprovider` (`208 passed in 25.10s`), Compose (`tfidf_loaded=True`, `unauth=401`, `p1=tfidf`, `p2=tfidf_fallback`, `stats_unchanged=True`) & zero-env Docker smoke (`z1=tfidf`, `z2=tfidf_fallback`, `n_pred=0`) green
-- Quyết định đã chốt / hướng đã fail: Separate `models/tfidf_serving.joblib` (Docker/runtime) from tracked frozen `models/tfidf_component.joblib` (`15c39c10...`); snapshot `load_dotenv()` `PREDICTOR_TOKEN` at lifespan start; isolate `/predict` LLM cache (`data/cache/llm/predict`); PowerShell 5.1 `$env:VAR = ''` deletes env var so use synthetic non-empty/`' '` override in Compose smoke
-- Số vòng review và debug đã dùng: 1 review round, 0 debug rounds
+- Xong / đang dở (file:hàm): All waves T1, T2, T3, and T4 (Round-1 fixes + Round-2 dual re-audits both 0 P0, 0 P1) complete; docs/overnight-report.md written
+- Lệnh check gần nhất + kết quả: `make_readme_tables.py` (idempotent), `compare._verify_frozen_sources` (3 SHA-256 verified incl. `tfidf_component.joblib` `15c39c10...`), `uv run ruff check src scripts tests` (`All checks passed!`), `uv run pytest -q -p no:cacheprovider` (`208 passed`), two-phase Docker smoke on `127.0.0.1:8020` (Compose Postgres + standalone zero-env SQLite) green, Round-2 re-audits: `0 P0, 0 P1`
+- Quyết định đã chốt / hướng đã fail: Separate `models/tfidf_serving.joblib` from tracked frozen `models/tfidf_component.joblib`; freeze `PREDICTOR_TOKEN` at lifespan start; isolate `/predict` LLM cache; enforce canonical repo + `api.github.com` origin in `refresh_shadow_gt.py`; PowerShell 5.1 `$env:VAR = ''` deletes env var so use synthetic non-empty/`' '` override in Compose smoke
+- Số vòng review và debug đã dùng: 2 review rounds, 0 debug rounds
 - Họ model đã viết code: Gemini 4 Neon (T1, T3, T4-Fix-A, T4-Fix-B), Claude Sonnet 5.5 (T2)
-- Bước kế tiếp (chỉ 1): Launch parallel Read-Only Re-Audit Round 2 reviewers (`codex` / `gpt-6.2-astra` `xhigh` and `claudeAgent` / `claude-opus-5-5` `high`)
+- Bước kế tiếp (chỉ 1): Human review and approval before pushing or merging `feat/innotech-triage-ready` into `main`
