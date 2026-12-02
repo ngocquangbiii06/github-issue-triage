@@ -17,10 +17,10 @@ Make `github-issue-triage` 100% clone-and-run shareable for Innotech reviewers o
 
 | ID | Depends on | Write Scope | Instance + Model + Options | Done |
 |---|---|---|---|---|
-| T1 | — | `src/ensure_tfidf_model.py`, `src/predictor_api.py`, `tests/test_shadow_api.py` | Worker (`antigravity_antiquabi` / `gemini-4-neon` `thought_level: "xhigh"`) | - [ ] |
-| T2 | — | `Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `LICENSE`, `pyproject.toml`, `scripts/refresh_shadow_gt.py` | Worker (`claudeAgent` / `claude-sonnet-5-5` `effort: "high"`) | - [ ] |
+| T1 | — | `src/ensure_tfidf_model.py`, `src/predictor_api.py`, `tests/test_shadow_api.py` | Worker (`antigravity_antiquabi` / `gemini-4-neon` `thought_level: "xhigh"`) | - [x] |
+| T2 | — | `Dockerfile`, `docker-compose.yml`, `.env.example`, `.github/workflows/ci.yml`, `LICENSE`, `pyproject.toml`, `scripts/refresh_shadow_gt.py` | Worker (`claudeAgent` / `claude-sonnet-5-5` `effort: "high"`) | - [x] |
 | T3 | T1, T2 | `README.md`, `reports/shadow_mode.md`, `scripts/demo.md`, archive/clean internal `PLAN.md` & `LEARN.md` | Orchestrator / Worker (`antigravity_antigravityprooci` / `gemini-4-neon` `thought_level: "xhigh"`) | - [ ] |
-| T4 | T3 | Read-only review -> fixes -> `docs/overnight-report.md` | Reviewer (`codex` / `gpt-6.2-astra` `reasoningEffort: "xhigh"`) | - [ ] |
+| T4 | T3 | Read-only review -> fixes -> `docs/overnight-report.md` | Parallel Reviewers: `codex` / `gpt-6.2-astra` (`reasoningEffort: "xhigh"`) \|\| `claudeAgent` / `claude-opus-5-5` (`effort: "high"`) | - [ ] |
 
 ### Task Details
 - **T1 (TDD):** Create `src/ensure_tfidf_model.py` to deterministically train & save `models/tfidf_component.joblib` from committed `data/processed/issues.parquet` (dev split) when missing, and call it in `predictor_api.py` lifespan if file missing & parquet present; add stateless `POST /predict` accepting `{title, body, policy?: "hybrid"|"tfidf_only"|"llm_all"}` with OpenAPI examples, returning `{final_component, route, tfidf_component, tfidf_proba, llm_component, confidence, is_misfiled, needs_human, quota_or_key_fallback, latency_ms}` without writing to `shadow_store` (gracefully falling back to TF-IDF if `GROQ_API_KEY` is unset).
@@ -35,10 +35,10 @@ Make `github-issue-triage` 100% clone-and-run shareable for Innotech reviewers o
 4. `tests/test_readme.py` and `tests/test_workflow_readonly.py` pass.
 
 ## Handoff
-- Branch / worktree / code HEAD: feat/innotech-triage-ready / root checkout / kickoff committed
-- Xong / đang dở (file:hàm): Kickoff setup complete (`AGENTS.md`, `CLAUDE.md`, `.githooks`, Wave plan); `T1` and `T2` ready to run in parallel
-- Lệnh check gần nhất + kết quả: Not yet run in this kickoff
-- Quyết định đã chốt / hướng đã fail: Host port isolated to 8020; remove `./models:/app/models:ro` mount from `docker-compose.yml`
+- Branch / worktree / code HEAD: feat/innotech-triage-ready / root checkout / 53ec2de
+- Xong / đang dở (file:hàm): T1 (`ensure_tfidf_model.py`, `predictor_api.py`, `test_shadow_api.py`) & T2 (`Dockerfile`, `.dockerignore`, `docker-compose.yml`, CI, `LICENSE`, `refresh_shadow_gt.py`, tests, `.gitignore` + `data/raw/fetch_meta.json`) committed; T3/T4 pending
+- Lệnh check gần nhất + kết quả: `uv run ruff check src scripts tests` (All checks passed!), `uv run pytest -q -p no:cacheprovider` (199 passed in 33.44s), 8 frozen/protected SHA-256 hashes verified unchanged
+- Quyết định đã chốt / hướng đã fail: Host port isolated to `127.0.0.1:${PREDICTOR_PORT:-8020}:8000`; removed `./models:/app/models:ro` mount; un-ignored `data/raw/fetch_meta.json` for CI README sync; T4 uses dual parallel Read-Only reviewers (`gpt-6.2-astra` xhigh || `claude-opus-5-5` high)
 - Số vòng review và debug đã dùng: 0 review rounds, 0 debug rounds
-- Họ model đã viết code: Kickoff setup only
-- Bước kế tiếp (chỉ 1): Launch T1 and T2 in parallel via `delegate_task`
+- Họ model đã viết code: Gemini 4 Neon (T1), Claude Sonnet 5.5 (T2)
+- Bước kế tiếp (chỉ 1): Run Docker smoke test on 127.0.0.1:8020 + shadow GT refresh, then launch T3
