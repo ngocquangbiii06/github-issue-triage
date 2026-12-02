@@ -4,15 +4,17 @@ import hashlib
 import hmac
 import json
 import os
+import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
-from typing import Annotated
+from typing import Annotated, Literal
 
 import joblib
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from pydantic import AwareDatetime, BaseModel, Field, NonNegativeInt, PositiveInt
+from fastapi.security import APIKeyHeader
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, field_validator
 
 import config
 import shadow_config
@@ -26,11 +28,15 @@ from build_dataset import (
     last_label_actors,
     type_of,
 )
+from ensure_tfidf_model import ensure_tfidf_model
 from llm_classifier import LLMClassifier, MissingAPIKey, QuotaExhausted
 from taxonomy import group_of
 
-TFIDF_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "tfidf_component.joblib"
+ROOT = Path(__file__).resolve().parents[1]
+DATASET_PATH = ROOT / "data" / "processed" / "issues.parquet"
+TFIDF_MODEL_PATH = ROOT / "models" / "tfidf_component.joblib"
 FORM_TO_TYPE = {"bug_form": "bug", "feature_form": "enhancement"}
+_TOKEN_HEADER = APIKeyHeader(name="X-Predictor-Token", auto_error=False)
 
 
 class GitHubLabel(BaseModel):
@@ -77,12 +83,66 @@ class GroundTruthPayload(BaseModel):
     events: dict[PositiveInt, list[GitHubEvent]]
 
 
-def _require_token(request: Request) -> None:
+class PredictRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "examples": [
+                {
+                    "title": "st.dataframe column_config.NumberColumn ignores format string",
+                    "body": (
+                        "### Summary\n"
+                        "Using `st.column_config.NumberColumn(format='$%.2f')` in `st.dataframe` "
+                        "renders unformatted floats.\n\n"
+                        "### Steps To Reproduce\n"
+                        "Pass a `NumberColumn` format string to `st.dataframe(df, column_config=...)`."
+                    ),
+                    "policy": "hybrid",
+                },
+                {
+                    "title": "Add synchronized zoom across multiple st.plotly_chart instances",
+                    "body": (
+                        "### Summary\n"
+                        "Allow linked zoom and pan ranges across `st.plotly_chart` components.\n\n"
+                        "### Why?\n"
+                        "Analysts comparing aligned time series need shared x-axis zoom."
+                    ),
+                    "policy": "hybrid",
+                },
+            ]
+        },
+    )
+
+    title: str = Field(..., min_length=1, max_length=500)
+    body: str | None = Field(default=None, max_length=20_000)
+    policy: Literal["hybrid", "tfidf_only", "llm_all"] = Field(default="hybrid")
+
+    @field_validator("title")
+    @classmethod
+    def _title_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("title must not be empty or whitespace-only")
+        return value
+
+
+class PredictResponse(BaseModel):
+    final_component: str | None
+    route: Literal["tfidf", "llm", "tfidf_fallback"]
+    tfidf_component: str | None
+    tfidf_proba: float | None
+    llm_component: str | None
+    confidence: float | None
+    is_misfiled: bool | None
+    needs_human: bool
+    quota_or_key_fallback: bool
+    latency_ms: float
+
+
+def _require_token(provided: str | None = Depends(_TOKEN_HEADER)) -> None:
     expected = os.getenv("PREDICTOR_TOKEN") or ""
     if not expected:
         return
-    provided = request.headers.get("X-Predictor-Token") or ""
-    if not hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")):
+    if not hmac.compare_digest((provided or "").encode("utf-8"), expected.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Invalid or missing predictor token")
 
 
@@ -109,6 +169,8 @@ async def lifespan(app: FastAPI):
     app.state.prompt_version = app.state.prompt_path.stem
     app.state.policy = shadow_config.SHADOW_LLM_POLICY
     app.state.tfidf_threshold = shadow_config.SHADOW_TFIDF_THRESHOLD
+    if not TFIDF_MODEL_PATH.is_file() and DATASET_PATH.is_file():
+        ensure_tfidf_model(model_path=TFIDF_MODEL_PATH, dataset_path=DATASET_PATH)
     app.state.config_hash = _compute_config_hash(
         app.state.prompt_path,
         app.state.model,
@@ -117,12 +179,21 @@ async def lifespan(app: FastAPI):
         TFIDF_MODEL_PATH,
     )
     app.state.classifier = None
+    app.state.classifier_lock = Lock()
     app.state.run_lock = Lock()
     app.state.tfidf = joblib.load(TFIDF_MODEL_PATH) if TFIDF_MODEL_PATH.is_file() else None
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    title="GitHub Issue Triage Predictor API",
+    version="0.1.0",
+    description=(
+        "Predict Streamlit GitHub issue component groups and misfiled issue forms "
+        "using a hybrid TF-IDF + Groq LLM router, plus read-only shadow-mode tracking."
+    ),
+    lifespan=lifespan,
+)
 
 
 @app.get("/health")
@@ -142,21 +213,107 @@ def _tfidf_prediction(model, text: str) -> tuple[str | None, float | None]:
     return str(model.classes_[best]), float(probabilities[best])
 
 
+def _synthetic_issue_number(text: str) -> int:
+    digest = int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:8], "big")
+    return 1_000_000_000 + (digest % 1_000_000_000)
+
+
 def _template_label_for_prediction(issue: GitHubIssue) -> str | None:
     form = detect_form(issue.body or "")
     return FORM_TO_TYPE.get(form) or type_of(issue.label_names)
 
 
+def _get_classifier(state) -> LLMClassifier:
+    if state.classifier is None:
+        with state.classifier_lock:
+            if state.classifier is None:
+                state.classifier = LLMClassifier(prompt_path=state.prompt_path, model=state.model)
+    return state.classifier
+
+
 def _classify(state, issue: GitHubIssue, template_label: str | None, text: str) -> dict:
     try:
-        if state.classifier is None:
-            state.classifier = LLMClassifier(prompt_path=state.prompt_path, model=state.model)
-        return state.classifier.classify({
+        return _get_classifier(state).classify({
             "number": issue.number, "title": issue.title, "body": issue.body,
             "template_label": template_label, "text_component": text,
         })
     except MissingAPIKey as exc:
         return {"status": "error", "error": str(exc), "needs_human": True}
+
+
+@app.post("/predict", response_model=PredictResponse, dependencies=[Depends(_require_token)])
+def predict(payload: PredictRequest, request: Request) -> PredictResponse:
+    started = time.perf_counter()
+    state = request.app.state
+    text = component_text(payload.title, payload.body)
+    template_label = FORM_TO_TYPE.get(detect_form(payload.body or ""))
+    tfidf_component, tfidf_proba = _tfidf_prediction(state.tfidf, text)
+
+    if payload.policy == "tfidf_only" and tfidf_component is None:
+        raise HTTPException(status_code=503, detail="TF-IDF model is unavailable")
+
+    use_llm = payload.policy == "llm_all" or (
+        payload.policy == "hybrid" and (tfidf_proba is None or tfidf_proba < state.tfidf_threshold)
+    )
+    if not use_llm:
+        return PredictResponse(
+            final_component=tfidf_component,
+            route="tfidf",
+            tfidf_component=tfidf_component,
+            tfidf_proba=tfidf_proba,
+            llm_component=None,
+            confidence=tfidf_proba,
+            is_misfiled=None,
+            needs_human=False,
+            quota_or_key_fallback=False,
+            latency_ms=(time.perf_counter() - started) * 1000,
+        )
+
+    result = None
+    try:
+        result = _get_classifier(state).classify({
+            "number": _synthetic_issue_number(text),
+            "title": payload.title,
+            "body": payload.body,
+            "template_label": template_label,
+            "text_component": text,
+        })
+    except (MissingAPIKey, QuotaExhausted):
+        result = None
+
+    if result is None or result.get("status") != "ok":
+        if tfidf_component is not None:
+            return PredictResponse(
+                final_component=tfidf_component,
+                route="tfidf_fallback",
+                tfidf_component=tfidf_component,
+                tfidf_proba=tfidf_proba,
+                llm_component=None,
+                confidence=tfidf_proba,
+                is_misfiled=None,
+                needs_human=False,
+                quota_or_key_fallback=True,
+                latency_ms=(time.perf_counter() - started) * 1000,
+            )
+        raise HTTPException(
+            status_code=503,
+            detail="LLM classifier unavailable and TF-IDF fallback model is not loaded",
+        )
+
+    llm_component = result.get("component")
+    needs_human = bool(result.get("needs_human", False))
+    return PredictResponse(
+        final_component=None if needs_human else llm_component,
+        route="llm",
+        tfidf_component=tfidf_component,
+        tfidf_proba=tfidf_proba,
+        llm_component=llm_component,
+        confidence=result.get("confidence"),
+        is_misfiled=result.get("is_misfiled") if template_label is not None else None,
+        needs_human=needs_human,
+        quota_or_key_fallback=False,
+        latency_ms=(time.perf_counter() - started) * 1000,
+    )
 
 
 def _save_prediction(
