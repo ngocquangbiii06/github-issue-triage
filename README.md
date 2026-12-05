@@ -4,22 +4,44 @@
 
 **Routes Streamlit GitHub issues to component groups and measures TF-IDF against a Groq LLM on human-applied labels.**
 
+A cheap classical model and an LLM each guess which part of Streamlit a new issue is about; a hybrid router sends only the uncertain ones to the LLM, and everything is scored on issues the models never saw.
+
 **Python · FastAPI · scikit-learn · Groq LLM · n8n · PostgreSQL · Docker**
 
-[Quick start](#quick-start) · [Architecture](#architecture) · [Results](#results) · [Shadow mode](#shadow-mode) · [Limitations](#limitations) · [Not measured](#measured-vs-not-measured) · [Reproduce](#reproduce)
+[See it](#see-it-in-action) · [Design](#system-design) · [Quick start](#quick-start) · [Results](#results) · [Shadow mode](#shadow-mode) · [Limitations](#limitations) · [Not measured](#measured-vs-not-measured) · [Reproduce](#reproduce)
 
 </div>
 
+## From a pile of unlabeled issues to a measured routing policy
+
+Open-source projects such as Streamlit receive many GitHub issues, and someone has to decide which part of the product each one is about. Labelling by hand does not scale, but an LLM on every issue costs latency and quota, and nobody knows whether it is actually better than a simple model.
+
+This project reads each issue, predicts one of seven component groups, and compares TF-IDF + logistic regression with a Groq LLM on human-applied labels from a chronological held-out set. A hybrid router keeps the confident TF-IDF answers and sends only the rest to the LLM; a read-only "shadow" workflow then records predictions on new issues without writing anything back to GitHub. Built as a portfolio project on Streamlit's public issues; the shadow-mode evidence so far is exploratory (10 predictions), and maintainer-workload impact is not measured.
+
 ## What it does
 
-Open-source projects such as Streamlit receive many GitHub issues, and someone has to decide which part of the product each one is about.
-This project reads each issue, predicts that part (one of seven component groups), and—on the LLM route when a bug/feature issue-form heading is present—flags issues filed through the wrong form (`is_misfiled`, returned as `null` in zero-key TF-IDF mode). It compares a cheap classical model (TF-IDF) with a Groq LLM on human-applied labels from issues the models never saw, and runs a read-only "shadow" workflow that records predictions on new issues without writing anything back to GitHub.
+On the LLM route, besides the component group, the project flags issues filed through the wrong form when a bug/feature issue-form heading is present (`is_misfiled`, returned as `null` in zero-key TF-IDF mode). The evaluation uses human-applied labels from issues the models never saw.
 
 **Key results** (see [Results](#results)):
 
 - Held-out test (`n = 257`, chronological split, frozen config): **Groq LLM (`openai/gpt-oss-20b`) 0.867 macro-F1** vs. **TF-IDF + LR 0.771 macro-F1** (`+0.096`, `p = 0.003`).
-- **Hybrid router (`TF-IDF proba >= 0.5`, else LLM): 0.865 macro-F1** while sending only **31.9%** (82/257) of issues to the LLM (matching full LLM quality at ~⅓ of LLM calls, `p = 1.000`).
+- **Hybrid router (`TF-IDF proba >= 0.5`, else LLM): 0.865 macro-F1** while sending only **31.9%** (82/257) of issues to the LLM (statistically indistinguishable from the full LLM at ~⅓ of LLM calls, `p = 1.000`).
 - **Clone-and-run stateless API (`POST /predict`):** auto-builds `models/tfidf_serving.joblib` from committed `data/processed/issues.parquet` and falls back cleanly to TF-IDF when `GROQ_API_KEY` is absent.
+
+## See it in action
+
+<table>
+  <tr><th>Swagger UI of the predictor API</th><th>A real <code>POST /predict</code> (zero-key fallback)</th><th>LLM confusion matrix (257 test issues)</th><th>Dev prompt runs</th></tr>
+  <tr>
+    <td><img src="docs/assets/app/swagger_docs.png" width="260" alt="FastAPI Swagger UI listing POST /predict, GET /health and the shadow endpoints" /></td>
+    <td><img src="docs/assets/app/predict_response.png" width="260" alt="Request and JSON response of POST /predict showing route tfidf_fallback and final_component data_display" /></td>
+    <td><img src="reports/figures/confusion_llm.png" width="260" alt="Confusion matrix of the Groq LLM over the seven component groups on the held-out test set" /></td>
+    <td><img src="reports/figures/dev_prompt_runs.png" width="260" alt="Dev-set macro-F1 across prompt iterations" /></td>
+  </tr>
+</table>
+
+<p align="center"><sub>Captured 2026-12-05 from a local <code>uvicorn</code> run with no API key (TF-IDF fallback), public Streamlit issue text; the two right-hand figures are existing outputs in <code>reports/figures</code>.
+<a href="docs/assets/app/README.md">How these were captured</a>.</sub></p>
 
 ## Quick start
 
@@ -109,24 +131,33 @@ Full evaluation commands are in [Reproduce](#reproduce).
 
 Component predictions can help maintainers route incoming issues. A wrong-form flag can surface bug reports filed as feature requests and vice versa. Streamlit's public issues include form text, feature labels, and label events, so we can inspect how the ground truth was created.
 
-## Architecture
+## System design
 
 ```mermaid
 flowchart LR
-    GH[GitHub REST API] --> Fetch[Fetch issues and label events]
-    Fetch --> Dataset[Build a chronological dataset]
+    GH[GitHub REST API] --> Fetch[src/fetch_issues.py]
+    Fetch --> Dataset[src/build_dataset.py<br/>chronological dev/test split]
     Dataset --> TFIDF[TF-IDF + logistic regression]
-    Dataset --> LLM[Groq LLM]
+    Dataset --> LLM[Groq LLM, frozen prompt]
     TFIDF --> Eval[Evaluate on held-out issues]
     LLM --> Eval
+    Eval --> Reports[reports/ + README tables]
 ```
 
 ```mermaid
 flowchart LR
     Schedule[n8n schedule] --> GET[GitHub GET requests]
-    GET --> Predictor[Predictor API]
-    Predictor --> Store[(Postgres or SQLite)]
+    GET --> Predictor[Predictor API: POST /shadow/run]
+    Predictor --> Hybrid{TF-IDF proba >= 0.5?}
+    Hybrid -- yes --> TF[TF-IDF answer]
+    Hybrid -- no --> Groq[Groq LLM]
+    Groq -. no key / quota .-> TF
+    TF --> Store[(Postgres or SQLite)]
+    Groq --> Store
+    Client[POST /predict] --> Hybrid
 ```
+
+Offline evaluation and the serving path are separate: the first scores both models on a chronological held-out set with frozen configuration, the second routes single issues. `POST /predict` is stateless and never writes to the shadow store, while the n8n workflow only issues read-only GitHub requests and records predictions in the database.
 
 GitHub access is read-only. The predictor stores its output in the shadow database.
 
